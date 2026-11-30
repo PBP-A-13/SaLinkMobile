@@ -175,6 +175,20 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
+  Widget _buildHelpText(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 13,
+          color: SaLinkColors.orange,
+          height: 1.5,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -260,6 +274,12 @@ class _RegisterPageState extends State<RegisterPage> {
                         controller: _usernameController,
                         icon: Icons.person_outline,
                       ),
+
+                      _buildHelpText(
+                        'Required. 150 characters or fewer. '
+                        'Letters, digits and @/./+/-/_ only.',
+                      ),
+
                       const SizedBox(height: 20),
 
                       _buildInput(
@@ -291,6 +311,20 @@ class _RegisterPageState extends State<RegisterPage> {
                           },
                         ),
                       ),
+                      const SizedBox(height: 20),
+
+                      const Text(
+                        '• Your password can’t be too similar to your other personal information.\n'
+                        '• Your password must contain at least 8 characters.\n'
+                        '• Your password can’t be a commonly used password.\n'
+                        '• Your password can’t be entirely numeric.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFFB3261E),
+                          height: 1.5,
+                        ),
+                      ),
+
                       const SizedBox(height: 20),
 
                       _buildInput(

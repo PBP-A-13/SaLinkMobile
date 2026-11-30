@@ -10,6 +10,7 @@ import 'package:salink_mobile/screens/saling_beli/saling_beli_page.dart';
 import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_page.dart';
 import 'package:salink_mobile/screens/saling_bagi/saling_bagi_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_page.dart';
+import 'package:salink_mobile/screens/auth/register_page.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
@@ -73,7 +74,7 @@ class LeftDrawer extends StatelessWidget {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (context) => const LoginPage(),
+          builder: (context) => const MyHomePage(),
         ),
         (route) => false,
       );
@@ -148,30 +149,105 @@ class LeftDrawer extends StatelessWidget {
             },
           ),
 
-          // PROFIL SAYA
-          ListTile(
-            leading: const Icon(
-              Icons.person_outline,
-              color: SaLinkColors.brown,
-            ),
-            title: const Text(
-              'Profil Saya',
-              style: TextStyle(
-                color: SaLinkColors.brown,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            trailing: const Icon(
-              Icons.chevron_right,
-              color: SaLinkColors.brown,
-            ),
-            onTap: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const ProfilePage(),
-                ),
+          // MENU AUTENTIKASI
+          FutureBuilder<String?>(
+            future: AuthService().getToken(),
+            builder: (context, snapshot) {
+              final token = snapshot.data;
+              final isLoggedIn = token != null && token.isNotEmpty;
+
+              // Selama token sedang diperiksa, tampilkan loading.
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      color: SaLinkColors.orange,
+                    ),
+                  ),
+                );
+              }
+
+              return Column(
+                children: [
+                  if (isLoggedIn) ...[
+                    // PROFIL SAYA
+                    ListTile(
+                      leading: const Icon(
+                        Icons.person_outline,
+                        color: SaLinkColors.brown,
+                      ),
+                      title: const Text(
+                        'Profil Saya',
+                        style: TextStyle(
+                          color: SaLinkColors.brown,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        Icons.chevron_right,
+                        color: SaLinkColors.brown,
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const ProfilePage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ] else ...[
+                    // MASUK
+                    ListTile(
+                      leading: const Icon(
+                        Icons.login,
+                        color: SaLinkColors.brown,
+                      ),
+                      title: const Text(
+                        'Masuk',
+                        style: TextStyle(
+                          color: SaLinkColors.brown,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const LoginPage(),
+                          ),
+                        );
+                      },
+                    ),
+
+                    // DAFTAR
+                    ListTile(
+                      leading: const Icon(
+                        Icons.person_add_outlined,
+                        color: SaLinkColors.brown,
+                      ),
+                      title: const Text(
+                        'Daftar',
+                        style: TextStyle(
+                          color: SaLinkColors.brown,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const RegisterPage(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
               );
             },
           ),
@@ -263,19 +339,31 @@ class LeftDrawer extends StatelessWidget {
           ),
 
           // LOGOUT
-          ListTile(
-            leading: const Icon(
-              Icons.logout,
-              color: SaLinkColors.orange,
-            ),
-            title: const Text(
-              'Logout',
-              style: TextStyle(
-                color: SaLinkColors.orange,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            onTap: () => _confirmLogout(context),
+          FutureBuilder<String?>(
+            future: AuthService().getToken(),
+            builder: (context, snapshot) {
+              final token = snapshot.data;
+              final isLoggedIn = token != null && token.isNotEmpty;
+
+              if (!isLoggedIn) {
+                return const SizedBox.shrink();
+              }
+
+              return ListTile(
+                leading: const Icon(
+                  Icons.logout,
+                  color: SaLinkColors.orange,
+                ),
+                title: const Text(
+                  'Logout',
+                  style: TextStyle(
+                    color: SaLinkColors.orange,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onTap: () => _confirmLogout(context),
+              );
+            },
           ),
         ],
       ),
