@@ -54,6 +54,72 @@ class SalingPinjamService {
     }
   }
 
+  /// Menambah barang yang mau dipinjamkan baru (Create Borrow Item)
+  Future<Map<String, dynamic>> createItem(Map<String, dynamic> payload) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/items/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode(payload),
+    );
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 201) {
+      return {'success': true, 'data': data['data'], 'message': data['message']};
+    } else {
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Gagal menambahkan barang pinjaman.',
+        'errors': data['errors'],
+      };
+    }
+  }
+
+  /// Mengedit data barang pinjaman milik sendiri (Update Borrow Item)
+  Future<Map<String, dynamic>> updateItem(String id, Map<String, dynamic> payload) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/items/$id/update/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode(payload),
+    );
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 200) {
+      return {'success': true, 'data': data['data'], 'message': data['message']};
+    } else {
+      return {
+        'success': false,
+        'message': data['message'] ?? 'Gagal mengedit barang pinjaman.',
+        'errors': data['errors'],
+      };
+    }
+  }
+
+  /// Menghapus barang pinjaman milik sendiri (Delete Borrow Item)
+  Future<bool> deleteItem(String id) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/api/items/$id/delete/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode({}),
+    );
+
+    return response.statusCode == 200;
+  }
+
   /// Mengajukan pinjaman barang
   Future<Map<String, dynamic>> requestBorrow({
     required String itemId,

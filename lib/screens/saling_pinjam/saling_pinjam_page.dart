@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/borrow_item.dart';
+import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_form_page.dart';
 import 'package:salink_mobile/screens/saling_pinjam/widgets/pinjam_calendar_widget.dart';
 import 'package:salink_mobile/screens/saling_pinjam/widgets/pinjam_item_card.dart';
 import 'package:salink_mobile/services/saling_pinjam_service.dart';
@@ -42,6 +43,7 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
   ];
   List<ActiveBorrowSlot> _asBorrower = [];
   List<ActiveBorrowSlot> _asOwner = [];
+  List<BorrowItem> _myItems = [];
   bool _isLoading = false;
 
   final List<Map<String, String>> _categories = [
@@ -83,6 +85,7 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
           _items = items;
           _asBorrower = (myBorrows['as_borrower'] as List<ActiveBorrowSlot>?) ?? [];
           _asOwner = (myBorrows['as_owner'] as List<ActiveBorrowSlot>?) ?? [];
+          _myItems = (myBorrows['my_items'] as List<BorrowItem>?) ?? [];
           _isLoading = false;
         });
       }
@@ -97,6 +100,26 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: butterBg,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: darkBrown,
+        foregroundColor: marigoldYellow,
+        icon: const Icon(Icons.add),
+        label: const Text(
+          'PINJAMKAN BARANG',
+          style: TextStyle(fontFamily: 'Anton', letterSpacing: 0.5),
+        ),
+        onPressed: () async {
+          final res = await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (ctx) => const SalingPinjamFormPage(),
+            ),
+          );
+          if (res == true) {
+            _loadData();
+          }
+        },
+      ),
       appBar: AppBar(
         backgroundColor: darkBrown,
         foregroundColor: marigoldYellow,
@@ -524,16 +547,17 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
             const SizedBox(height: 12),
             Expanded(
               child: DefaultTabController(
-                length: 2,
+                length: 3,
                 child: Column(
                   children: [
                     TabBar(
                       labelColor: darkBrown,
                       indicatorColor: primaryRust,
-                      labelStyle: const TextStyle(fontFamily: 'Anton', fontSize: 12),
+                      labelStyle: const TextStyle(fontFamily: 'Anton', fontSize: 11),
                       tabs: [
                         Tab(text: 'Saya Pinjam (${_asBorrower.length})'),
-                        Tab(text: 'Barang Saya Dipinjam (${_asOwner.length})'),
+                        Tab(text: 'Pengajuan (${_asOwner.length})'),
+                        Tab(text: 'Barang Saya (${_myItems.length})'),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -552,6 +576,37 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
                                   itemCount: _asOwner.length,
                                   itemBuilder: (c, i) => _buildTwoWaySlotCard(_asOwner[i], isOwner: true),
                                 ),
+                          _myItems.isEmpty
+                              ? Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Text('Kamu belum meminjamkan barang apa pun.'),
+                                      const SizedBox(height: 12),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: primaryRust,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        onPressed: () async {
+                                          Navigator.pop(ctx);
+                                          final res = await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (c) => const SalingPinjamFormPage(),
+                                            ),
+                                          );
+                                          if (res == true) _loadData();
+                                        },
+                                        child: const Text('+ PINJAMKAN BARANG', style: TextStyle(fontFamily: 'Anton')),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : ListView.builder(
+                                  itemCount: _myItems.length,
+                                  itemBuilder: (c, i) => _buildMyItemCard(ctx, _myItems[i]),
+                                ),
                         ],
                       ),
                     ),
@@ -561,6 +616,137 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildMyItemCard(BuildContext modalCtx, BorrowItem item) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: creamInput,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: darkBrown, width: 1.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  item.name.toUpperCase(),
+                  style: const TextStyle(
+                    fontFamily: 'Anton',
+                    fontSize: 14,
+                    color: darkBrown,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: item.isAvailable ? const Color(0xFFE2F0D9) : const Color(0xFFFFE6E6),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: item.isAvailable ? const Color(0xFF2F5A12) : Colors.red,
+                  ),
+                ),
+                child: Text(
+                  item.status,
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.bold,
+                    color: item.isAvailable ? const Color(0xFF2F5A12) : Colors.red,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Lokasi: ${item.pickupLocation} · Max ${item.maxDurationDays} Hari',
+            style: const TextStyle(fontSize: 11, color: darkBrown),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: darkBrown, width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                ),
+                icon: const Icon(Icons.edit_outlined, size: 14, color: darkBrown),
+                label: const Text('EDIT', style: TextStyle(fontFamily: 'Anton', fontSize: 11, color: darkBrown)),
+                onPressed: () async {
+                  Navigator.pop(modalCtx);
+                  final res = await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (c) => SalingPinjamFormPage(itemToEdit: item),
+                    ),
+                  );
+                  if (res == true) _loadData();
+                },
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: Colors.red, width: 1.5),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                ),
+                icon: const Icon(Icons.delete_outline, size: 14, color: Colors.red),
+                label: const Text('HAPUS', style: TextStyle(fontFamily: 'Anton', fontSize: 11, color: Colors.red)),
+                onPressed: () => _confirmDeleteItem(modalCtx, item),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteItem(BuildContext modalCtx, BorrowItem item) {
+    showDialog(
+      context: context,
+      builder: (diagCtx) => AlertDialog(
+        backgroundColor: creamInput,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: darkBrown, width: 2),
+        ),
+        title: const Text('HAPUS BARANG PINJAMAN?', style: TextStyle(fontFamily: 'Anton', color: darkBrown)),
+        content: Text('Apakah kamu yakin ingin menghapus "${item.name}" dari katalog?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(diagCtx),
+            child: const Text('BATAL', style: TextStyle(color: darkBrown, fontWeight: FontWeight.bold)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(diagCtx);
+              Navigator.pop(modalCtx);
+              final ok = await _pinjamService.deleteItem(item.id);
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(ok ? 'Barang berhasil dihapus.' : 'Gagal menghapus barang.'),
+                    backgroundColor: ok ? const Color(0xFF2F5A12) : Colors.red,
+                  ),
+                );
+                _loadData();
+              }
+            },
+            child: const Text('HAPUS', style: TextStyle(fontFamily: 'Anton')),
+          ),
+        ],
       ),
     );
   }
