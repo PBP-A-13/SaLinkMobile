@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:salink_mobile/main.dart';
-import 'package:salink_mobile/screens/auth/login_page.dart';
 import 'package:salink_mobile/screens/menu.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_page.dart';
 import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_page.dart';
@@ -17,8 +16,8 @@ void main() {
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
 
-    // Pastikan LoginPage tampil sebagai halaman awal
-    expect(find.byType(LoginPage), findsOneWidget);
+    // Pastikan Homepage tampil sebagai halaman awal
+    expect(find.byType(MyHomePage), findsOneWidget);
     expect(find.text('SaLink'), findsWidgets);
   });
 
