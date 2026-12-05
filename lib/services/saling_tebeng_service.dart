@@ -49,6 +49,20 @@ class SalingTebengService {
     return values.join('&');
   }
 
+  Future<http.Response> _postForm(Uri uri, Map<String, dynamic> fields) async {
+    final request = http.Request('POST', uri)
+      ..followRedirects = false
+      ..headers.addAll(await _headers())
+      ..headers['Content-Type'] = 'application/x-www-form-urlencoded'
+      ..body = _encodeForm(fields);
+    final client = http.Client();
+    try {
+      return await http.Response.fromStream(await client.send(request));
+    } finally {
+      client.close();
+    }
+  }
+
   /// Mengambil halaman daftar tebengan beserta filter pencarian Django.
   ///
   /// View Django merender HTML, sehingga response dikembalikan apa adanya.
@@ -76,7 +90,7 @@ class SalingTebengService {
     required int capacity,
     required List<Map<String, String>> schedules,
   }) async {
-    final fields = <String, dynamic>{
+    return _postForm(_uri('nebeng/tawarkan/'), {
       'vehicle_type': vehicleType,
       'capacity': capacity,
       'slot_date[]': schedules.map((schedule) => schedule['date']).toList(),
@@ -85,15 +99,7 @@ class SalingTebengService {
           .map((schedule) => schedule['destination'])
           .toList(),
       'slot_time[]': schedules.map((schedule) => schedule['time']).toList(),
-    };
-    return http.post(
-      _uri('nebeng/tawarkan/'),
-      headers: {
-        ...await _headers(),
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: _encodeForm(fields),
-    );
+    });
   }
 
   /// Membatalkan jadwal yang ditawarkan pengguna.
@@ -126,9 +132,7 @@ class SalingTebengService {
   }
 
   Uri _chatUri(String scheduleId, {String? peerId}) {
-    return _uri('nebeng/jadwal/$scheduleId/chat/pesan/', {
-      'peer': ?peerId,
-    });
+    return _uri('nebeng/jadwal/$scheduleId/chat/pesan/', {'peer': ?peerId});
   }
 
   /// Mengambil pesan chat. Endpoint ini mengembalikan JSON dari Django.
