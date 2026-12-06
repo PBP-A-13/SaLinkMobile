@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/makanan.dart';
+import 'package:salink_mobile/services/saling_bagi_service.dart';
 import 'package:salink_mobile/theme/salink_colors.dart';
 
 class TambahMakananPage extends StatefulWidget {
-  const TambahMakananPage({super.key});
+  final Makanan? existingMakanan;
+
+  const TambahMakananPage({super.key, this.existingMakanan});
 
   @override
   State<TambahMakananPage> createState() => _TambahMakananPageState();
@@ -11,13 +14,38 @@ class TambahMakananPage extends StatefulWidget {
 
 class _TambahMakananPageState extends State<TambahMakananPage> {
   final _formKey = GlobalKey<FormState>();
-  final _namaController = TextEditingController();
-  final _deskripsiController = TextEditingController();
-  final _porsiController = TextEditingController(text: '1');
-  final _lokasiLainnyaController = TextEditingController();
+  final _service = SalingBagiService();
 
-  String _selectedLokasi = 'kancil';
-  DateTime _batasLayak = DateTime.now().add(const Duration(hours: 4));
+  late final TextEditingController _namaController;
+  late final TextEditingController _deskripsiController;
+  late final TextEditingController _porsiController;
+  late final TextEditingController _lokasiLainnyaController;
+
+  late String _selectedLokasi;
+  late DateTime _batasLayak;
+  bool _isSubmitting = false;
+
+  bool get _isEdit => widget.existingMakanan != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existingMakanan;
+    _namaController = TextEditingController(text: existing?.namaMakanan ?? '');
+    _deskripsiController = TextEditingController(
+      text: existing?.deskripsi ?? '',
+    );
+    _porsiController = TextEditingController(
+      text: (existing?.porsi ?? 1).toString(),
+    );
+    _lokasiLainnyaController = TextEditingController(
+      text: existing?.lokasiLainnya ?? '',
+    );
+    _selectedLokasi = existing?.lokasiPengambilan ?? 'kancil';
+    _batasLayak =
+        existing?.batasLayakKonsumsi ??
+        DateTime.now().add(const Duration(hours: 4));
+  }
 
   @override
   void dispose() {
@@ -30,9 +58,10 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
 
   Future<void> _pickDateTime() async {
     final now = DateTime.now();
+    final initial = _batasLayak.isBefore(now) ? now : _batasLayak;
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: _batasLayak,
+      initialDate: initial,
       firstDate: now,
       lastDate: now.add(const Duration(days: 30)),
     );
@@ -63,23 +92,55 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
     return '$day/$month/${dt.year} • $hour:$minute WIB';
   }
 
-  void _submitForm() {
+  Future<void> _submitForm() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final newMakanan = Makanan(
-      id: DateTime.now().millisecondsSinceEpoch,
-      namaMakanan: _namaController.text.trim(),
-      deskripsi: _deskripsiController.text.trim(),
-      porsi: int.parse(_porsiController.text.trim()),
-      lokasiPengambilan: _selectedLokasi,
-      lokasiLainnya: _selectedLokasi == 'lainnya'
+    setState(() => _isSubmitting = true);
+
+    final payload = <String, dynamic>{
+      'nama_makanan': _namaController.text.trim(),
+      'deskripsi': _deskripsiController.text.trim(),
+      'porsi': int.parse(_porsiController.text.trim()),
+      'lokasi_pengambilan': _selectedLokasi,
+      'lokasi_lainnya': _selectedLokasi == 'lainnya'
           ? _lokasiLainnyaController.text.trim()
           : '',
-      batasLayakKonsumsi: _batasLayak,
-      pemberi: 'Kamu',
-    );
+      'batas_layak_konsumsi': _batasLayak.toUtc().toIso8601String(),
+      'is_available': true,
+    };
 
-    Navigator.pop(context, newMakanan);
+    try {
+      final result = _isEdit
+          ? await _service.updateMakanan(widget.existingMakanan!.id, payload)
+          : await _service.createMakanan(payload);
+
+      if (!mounted) return;
+
+      if (result['success'] == true) {
+        Navigator.pop(context, result['data'] as Makanan);
+      } else {
+        final statusCode = result['statusCode'];
+        final message = statusCode == 401 || statusCode == 403
+            ? 'Silakan login terlebih dahulu untuk membagikan makanan.'
+            : (result['message'] ?? 'Terjadi kesalahan saat menyimpan.');
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red.shade700,
+            content: Text(message.toString()),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.red.shade700,
+          content: Text('Gagal terhubung ke server: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   InputDecoration _inputDecoration(String label, String hint) {
@@ -118,9 +179,9 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
     return Scaffold(
       backgroundColor: SaLinkColors.cream,
       appBar: AppBar(
-        title: const Text(
-          'Bagikan Makanan',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Text(
+          _isEdit ? 'Edit Makanan' : 'Bagikan Makanan',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         backgroundColor: SaLinkColors.brown,
         foregroundColor: SaLinkColors.yellow,
@@ -134,10 +195,7 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: SaLinkColors.brown, width: 2),
             boxShadow: const [
-              BoxShadow(
-                color: SaLinkColors.brown,
-                offset: Offset(4, 4),
-              ),
+              BoxShadow(color: SaLinkColors.brown, offset: Offset(4, 4)),
             ],
           ),
           child: Form(
@@ -155,17 +213,15 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Detail Makanan',
-                  style: TextStyle(
+                Text(
+                  _isEdit ? 'Perbarui Detail Makanan' : 'Detail Makanan',
+                  style: const TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w900,
                     color: SaLinkColors.brown,
                   ),
                 ),
                 const SizedBox(height: 20),
-
-                // Nama Makanan
                 TextFormField(
                   controller: _namaController,
                   decoration: _inputDecoration(
@@ -180,8 +236,6 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                   },
                 ),
                 const SizedBox(height: 16),
-
-                // Deskripsi
                 TextFormField(
                   controller: _deskripsiController,
                   maxLines: 3,
@@ -197,8 +251,6 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                   },
                 ),
                 const SizedBox(height: 16),
-
-                // Jumlah Porsi
                 TextFormField(
                   controller: _porsiController,
                   keyboardType: TextInputType.number,
@@ -212,8 +264,6 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                   },
                 ),
                 const SizedBox(height: 16),
-
-                // Lokasi Pengambilan
                 const Text(
                   'Lokasi Pengambilan',
                   style: TextStyle(
@@ -257,8 +307,6 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                     ),
                   ),
                 ),
-
-                // Lokasi Lainnya (muncul hanya jika pilih "lainnya")
                 if (isLainnya) ...[
                   const SizedBox(height: 16),
                   TextFormField(
@@ -277,10 +325,7 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                     },
                   ),
                 ],
-
                 const SizedBox(height: 16),
-
-                // Batas Layak Konsumsi
                 const Text(
                   'Batas Layak Konsumsi',
                   style: TextStyle(
@@ -323,14 +368,23 @@ class _TambahMakananPageState extends State<TambahMakananPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-
-                // Tombol Simpan
                 ElevatedButton.icon(
-                  onPressed: _submitForm,
-                  icon: const Icon(Icons.volunteer_activism),
-                  label: const Text(
-                    'BAGIKAN SEKARANG',
-                    style: TextStyle(fontWeight: FontWeight.bold),
+                  onPressed: _isSubmitting ? null : _submitForm,
+                  icon: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: SaLinkColors.creamLight,
+                          ),
+                        )
+                      : Icon(_isEdit ? Icons.save : Icons.volunteer_activism),
+                  label: Text(
+                    _isSubmitting
+                        ? 'MENYIMPAN...'
+                        : (_isEdit ? 'SIMPAN PERUBAHAN' : 'BAGIKAN SEKARANG'),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: SaLinkColors.orange,
