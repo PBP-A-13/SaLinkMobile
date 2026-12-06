@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/tebeng.dart';
+import 'package:salink_mobile/screens/saling_tebeng/tebeng_theme.dart';
 import 'package:salink_mobile/services/saling_tebeng_service.dart';
 import 'package:salink_mobile/theme/salink_colors.dart';
 
@@ -13,6 +14,7 @@ class SalingTebengFormPage extends StatefulWidget {
 class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
   final _formKey = GlobalKey<FormState>();
   final _service = SalingTebengService();
+  final _store = TebengStore.instance;
 
   late final List<_TebengDayDraft> _days;
   String? _vehicleType;
@@ -21,6 +23,26 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
 
   List<_TebengScheduleDraft> get _schedules =>
       _days.expand((day) => day.schedules).toList();
+
+  List<RideSchedule> _existingForDay(DateTime dayDate) {
+    final username = _store.currentUsername;
+    if (username == null || username.isEmpty) return const [];
+    return _store.schedules
+        .where(
+          (s) =>
+              s.isActive &&
+              s.driverUsername == username &&
+              TebengTheme.isSameDate(s.date, dayDate),
+        )
+        .toList()
+      ..sort((a, b) => a.departureTime.compareTo(b.departureTime));
+  }
+
+  bool get _hasAnyExistingThisWeek =>
+      _days.any((day) => _existingForDay(day.date).isNotEmpty);
+
+  int get _maxCapacity =>
+      TebengConstants.maxCapacityByType[_vehicleType] ?? 8;
 
   static const _weekdayNames = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 
@@ -89,28 +111,80 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
     });
   }
 
+  Future<void> _cancelExistingSchedule(RideSchedule schedule) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: TebengTheme.cream,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: TebengTheme.darkBrown, width: 2),
+        ),
+        title: const Text(
+          'Batalkan Jadwal',
+          style: TextStyle(fontFamily: 'Anton', color: TebengTheme.darkBrown),
+        ),
+        content: const Text(
+          'Batalkan jadwal ini?',
+          style: TextStyle(color: TebengTheme.darkBrown),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text(
+              'Tidak',
+              style: TextStyle(color: TebengTheme.darkBrown),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: TebengTheme.primaryRust,
+              foregroundColor: TebengTheme.white,
+            ),
+            child: const Text('Ya, Batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await _service.cancelSchedule(schedule.id.toString());
+    } catch (_) {
+      // Tetap perbarui store lokal jika offline.
+    }
+    _store.cancelSchedule(schedule.id);
+    if (mounted) {
+      setState(() {});
+      _showMessage('Jadwal berhasil dibatalkan.');
+    }
+  }
+
   Future<void> _submitForm() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_schedules.isEmpty) {
+    if (_schedules.isEmpty && !_hasAnyExistingThisWeek) {
       _showMessage('Tambahkan minimal satu jadwal sebelum menyimpan.');
       return;
     }
+
+    final rawSchedules = _schedules
+        .map(
+          (schedule) => {
+            'date': _formatDate(schedule.date),
+            'origin': schedule.origin,
+            'destination': schedule.destination,
+            'time': schedule.time,
+          },
+        )
+        .toList();
 
     setState(() => _isLoading = true);
     try {
       final response = await _service.offerRide(
         vehicleType: _vehicleType!,
         capacity: int.parse(_capacity!),
-        schedules: _schedules
-            .map(
-              (schedule) => {
-                'date': _formatDate(schedule.date),
-                'origin': schedule.origin,
-                'destination': schedule.destination,
-                'time': schedule.time,
-              },
-            )
-            .toList(),
+        schedules: rawSchedules,
       );
 
       if (!mounted) return;
@@ -118,6 +192,11 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
       if (response.statusCode >= 300 &&
           response.statusCode < 400 &&
           !redirect.contains('login')) {
+        _store.addOfferedSchedules(
+          vehicleType: _vehicleType!,
+          capacity: int.parse(_capacity!),
+          rawSchedules: rawSchedules,
+        );
         Navigator.pop(context, true);
         return;
       }
@@ -278,7 +357,13 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
                       value == null ? 'Pilih jenis kendaraan.' : null,
                   onChanged: _isLoading
                       ? null
-                      : (value) => setState(() => _vehicleType = value),
+                      : (value) => setState(() {
+                            _vehicleType = value;
+                            final cap = int.tryParse(_capacity ?? '');
+                            if (cap != null && cap > _maxCapacity) {
+                              _capacity = null;
+                            }
+                          }),
                 ),
               ),
               const SizedBox(width: 12),
@@ -288,7 +373,7 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
                   isExpanded: true,
                   decoration: _inputDecoration('Kapasitas'),
                   items: List.generate(
-                    8,
+                    _maxCapacity,
                     (index) => DropdownMenuItem(
                       value: '${index + 1}',
                       child: Text('${index + 1} kursi'),
@@ -347,6 +432,9 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
   }
 
   Widget _buildDayCard(_TebengDayDraft day) {
+    final existing = _existingForDay(day.date);
+    final totalItems = existing.length + day.schedules.length;
+
     return SizedBox(
       width: 270,
       child: Container(
@@ -382,7 +470,7 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: day.schedules.isEmpty
+              child: totalItems == 0
                   ? const Center(
                       child: Text(
                         'Belum ada jadwal',
@@ -390,10 +478,16 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
                       ),
                     )
                   : ListView.separated(
-                      itemCount: day.schedules.length,
+                      itemCount: totalItems,
                       separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) =>
-                          _buildScheduleTile(day.schedules[index]),
+                      itemBuilder: (context, index) {
+                        if (index < existing.length) {
+                          return _buildExistingScheduleTile(existing[index]);
+                        }
+                        return _buildScheduleTile(
+                          day.schedules[index - existing.length],
+                        );
+                      },
                     ),
             ),
             const SizedBox(height: 10),
@@ -462,6 +556,55 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
           )
           .toList(),
       onChanged: _isLoading ? null : onChanged,
+    );
+  }
+
+  Widget _buildExistingScheduleTile(RideSchedule schedule) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: TebengTheme.accentYellow.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: SaLinkColors.brown, width: 1.2),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.event_available, size: 18, color: SaLinkColors.brown),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${schedule.origin} - ${schedule.destination}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: SaLinkColors.brown,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  schedule.formattedDepartureTime,
+                  style: const TextStyle(
+                    color: SaLinkColors.orange,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Batalkan Jadwal',
+            visualDensity: VisualDensity.compact,
+            onPressed: _isLoading
+                ? null
+                : () => _cancelExistingSchedule(schedule),
+            icon: const Icon(Icons.close, size: 18, color: SaLinkColors.brown),
+          ),
+        ],
+      ),
     );
   }
 
