@@ -1,28 +1,4 @@
 class Makanan {
-  final int id;
-  final String namaMakanan;
-  final String deskripsi;
-  final int porsi;
-  final String? foto;
-  final String lokasiPengambilan;
-  final String lokasiLainnya;
-  final DateTime batasLayakKonsumsi;
-  final bool isAvailable;
-  final String pemberi;
-
-  const Makanan({
-    required this.id,
-    required this.namaMakanan,
-    required this.deskripsi,
-    required this.porsi,
-    this.foto,
-    required this.lokasiPengambilan,
-    this.lokasiLainnya = '',
-    required this.batasLayakKonsumsi,
-    this.isAvailable = true,
-    required this.pemberi,
-  });
-
   static const Map<String, String> lokasiChoices = {
     'kanmer': 'Kanmer (Kantin FH)',
     'kanvok': 'Kanvok (Kantin Vokasi)',
@@ -36,7 +12,34 @@ class Makanan {
     'lainnya': 'Lainnya',
   };
 
+  final int id;
+  final String namaMakanan;
+  final String deskripsi;
+  final int porsi;
+  final String? foto;
+  final String lokasiPengambilan;
+  final String lokasiLainnya;
+  final String namaLokasiServer;
+  final DateTime batasLayakKonsumsi;
+  final bool isAvailable;
+  final String pemberi;
+
+  const Makanan({
+    required this.id,
+    required this.namaMakanan,
+    required this.deskripsi,
+    required this.porsi,
+    this.foto,
+    required this.lokasiPengambilan,
+    this.lokasiLainnya = '',
+    this.namaLokasiServer = '',
+    required this.batasLayakKonsumsi,
+    this.isAvailable = true,
+    required this.pemberi,
+  });
+
   String get namaLokasi {
+    if (namaLokasiServer.isNotEmpty) return namaLokasiServer;
     if (lokasiPengambilan == 'lainnya') {
       return lokasiLainnya.isNotEmpty ? lokasiLainnya : 'Lokasi lainnya';
     }
@@ -45,29 +48,30 @@ class Makanan {
 
   factory Makanan.fromJson(Map<String, dynamic> json) {
     return Makanan(
-      id: json['id'] as int,
-      namaMakanan: json['nama_makanan'] as String? ?? '',
-      deskripsi: json['deskripsi'] as String? ?? '',
-      porsi: json['porsi'] as int? ?? 1,
-      foto: json['foto'] as String?,
-      lokasiPengambilan: json['lokasi_pengambilan'] as String? ?? 'kancil',
-      lokasiLainnya: json['lokasi_lainnya'] as String? ?? '',
+      id: (json['id'] as num).toInt(),
+      namaMakanan: (json['nama_makanan'] ?? '').toString(),
+      deskripsi: (json['deskripsi'] ?? '').toString(),
+      porsi: (json['porsi'] as num?)?.toInt() ?? 1,
+      foto: json['foto']?.toString(),
+      lokasiPengambilan: (json['lokasi_pengambilan'] ?? 'kancil').toString(),
+      lokasiLainnya: (json['lokasi_lainnya'] ?? '').toString(),
+      namaLokasiServer: (json['nama_lokasi'] ?? '').toString(),
       batasLayakKonsumsi: DateTime.parse(
-        json['batas_layak_konsumsi'] as String,
-      ),
+        json['batas_layak_konsumsi'].toString(),
+      ).toLocal(),
       isAvailable: json['is_available'] as bool? ?? true,
-      pemberi: json['pemberi']?.toString() ?? 'Mahasiswa UI',
+      pemberi: (json['pemberi'] ?? '').toString(),
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toPayload() {
     return {
       'nama_makanan': namaMakanan,
       'deskripsi': deskripsi,
       'porsi': porsi,
       'lokasi_pengambilan': lokasiPengambilan,
-      'lokasi_lainnya': lokasiLainnya,
-      'batas_layak_konsumsi': batasLayakKonsumsi.toIso8601String(),
+      'lokasi_lainnya': lokasiPengambilan == 'lainnya' ? lokasiLainnya : '',
+      'batas_layak_konsumsi': batasLayakKonsumsi.toUtc().toIso8601String(),
       'is_available': isAvailable,
     };
   }
@@ -76,69 +80,37 @@ class Makanan {
 class JanjiTemu {
   final int id;
   final int makananId;
+  final String makananNama;
   final String pengambil;
   final DateTime waktuJanji;
   final String status;
+  final String statusDisplay;
+  final DateTime createdAt;
 
   const JanjiTemu({
     required this.id,
     required this.makananId,
+    required this.makananNama,
     required this.pengambil,
     required this.waktuJanji,
-    this.status = 'PENDING',
+    required this.status,
+    required this.statusDisplay,
+    required this.createdAt,
   });
-
-  static const Map<String, String> statusChoices = {
-    'PENDING': 'Menunggu Persetujuan',
-    'APPROVED': 'Disetujui',
-    'REJECTED': 'Ditolak',
-    'COMPLETED': 'Selesai',
-  };
-
-  String get statusDisplay => statusChoices[status] ?? status;
 
   factory JanjiTemu.fromJson(Map<String, dynamic> json) {
     return JanjiTemu(
-      id: json['id'] as int,
-      makananId: json['makanan'] as int,
-      pengambil: json['pengambil']?.toString() ?? '',
-      waktuJanji: DateTime.parse(json['waktu_janji'] as String),
-      status: json['status'] as String? ?? 'PENDING',
+      id: (json['id'] as num).toInt(),
+      makananId: (json['makanan'] as num).toInt(),
+      makananNama: (json['makanan_nama'] ?? '').toString(),
+      pengambil: (json['pengambil'] ?? '').toString(),
+      waktuJanji: DateTime.parse(json['waktu_janji'].toString()).toLocal(),
+      status: (json['status'] ?? 'PENDING').toString(),
+      statusDisplay: (json['status_display'] ?? json['status'] ?? 'Menunggu')
+          .toString(),
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at'].toString()).toLocal()
+          : DateTime.now(),
     );
   }
 }
-
-/// Data dummy sementara untuk Checkpoint 1 (akan diganti fetch API DRF).
-final List<Makanan> dummyMakananList = [
-  Makanan(
-    id: 1,
-    namaMakanan: 'Nasi Kotak Ayam Bakar',
-    deskripsi:
-        'Sisa konsumsi rapat BEM Fasilkom masih baru dan tersegel rapi. Ambil di depan Kancil ya!',
-    porsi: 4,
-    lokasiPengambilan: 'kancil',
-    batasLayakKonsumsi: DateTime.now().add(const Duration(hours: 5)),
-    pemberi: 'hasbi_si25',
-  ),
-  Makanan(
-    id: 2,
-    namaMakanan: 'Snack Box Seminar (Risol & Lemper)',
-    deskripsi:
-        'Masih hangat dari acara seminar di Gedung A. Cocok buat ganjal perut sore.',
-    porsi: 6,
-    lokasiPengambilan: 'kantek',
-    batasLayakKonsumsi: DateTime.now().add(const Duration(hours: 3)),
-    pemberi: 'anak_teknik',
-  ),
-  Makanan(
-    id: 3,
-    namaMakanan: 'Roti Tawar & Selai Cokelat',
-    deskripsi:
-        'Baru beli kemarin, besok mau pulang kampung jadi daripada mubazir silakan ambil.',
-    porsi: 2,
-    lokasiPengambilan: 'lainnya',
-    lokasiLainnya: 'Perpusat UI (Lobi)',
-    batasLayakKonsumsi: DateTime.now().add(const Duration(days: 1)),
-    pemberi: 'pejuang_skripsi',
-  ),
-];
