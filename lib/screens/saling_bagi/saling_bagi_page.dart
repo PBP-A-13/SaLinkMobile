@@ -4,6 +4,7 @@ import 'package:salink_mobile/screens/saling_bagi/janji_temu_page.dart';
 import 'package:salink_mobile/screens/saling_bagi/tambah_makanan_page.dart';
 import 'package:salink_mobile/services/saling_bagi_service.dart';
 import 'package:salink_mobile/theme/salink_colors.dart';
+import 'package:salink_mobile/widgets/left_drawer.dart';
 
 class SalingBagiPage extends StatefulWidget {
   const SalingBagiPage({super.key});
@@ -416,10 +417,15 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
 
     return Scaffold(
       backgroundColor: SaLinkColors.cream,
+      drawer: const LeftDrawer(),
       appBar: AppBar(
         title: const Text(
-          'Saling Bagi',
-          style: TextStyle(fontWeight: FontWeight.bold),
+          'SaLink - Bagi',
+          style: TextStyle(
+            fontFamily: 'Anton',
+            fontSize: 24,
+            letterSpacing: 0.5,
+          ),
         ),
         backgroundColor: SaLinkColors.brown,
         foregroundColor: SaLinkColors.yellow,
@@ -472,14 +478,15 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                     RichText(
                       text: const TextSpan(
                         style: TextStyle(
+                          fontFamily: 'Anton',
                           fontSize: 28,
-                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
                           color: SaLinkColors.brown,
                         ),
                         children: [
-                          TextSpan(text: 'Saling Bagi '),
+                          TextSpan(text: 'SALING BAGI '),
                           TextSpan(
-                            text: 'Makanan.',
+                            text: 'MAKANAN.',
                             style: TextStyle(color: SaLinkColors.orange),
                           ),
                         ],
@@ -541,10 +548,11 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Temukan Makanan',
+                          'TEMUKAN MAKANAN',
                           style: TextStyle(
+                            fontFamily: 'Anton',
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
                             color: SaLinkColors.brown,
                           ),
                         ),
