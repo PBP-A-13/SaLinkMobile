@@ -109,6 +109,14 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
     return loggedIn;
   }
 
+  Future<void> _openJanjiTemu() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const JanjiTemuPage()),
+    );
+    if (mounted) _loadData();
+  }
+
   Future<void> _openTambahOrEditMakanan({Makanan? existing}) async {
     if (!await _ensureLoggedIn()) return;
     if (!mounted) return;
@@ -174,11 +182,11 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
 
     if (res['success'] == true) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           backgroundColor: SaLinkColors.brown,
           content: Text(
-            'Janji temu untuk "${makanan.namaMakanan}" berhasil diajukan!',
-            style: const TextStyle(color: SaLinkColors.creamLight),
+            'Permintaan janji temu berhasil dikirim! Tunggu persetujuan pemberi makanan.',
+            style: TextStyle(color: SaLinkColors.creamLight),
           ),
         ),
       );
@@ -258,6 +266,7 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
 
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: SaLinkColors.creamLight,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -270,6 +279,19 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (makanan.fotoUrl != null) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(
+                    makanan.fotoUrl!,
+                    height: 180,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -277,8 +299,8 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                     child: Text(
                       makanan.namaMakanan,
                       style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                        fontFamily: 'Anton',
+                        fontSize: 22,
                         color: SaLinkColors.brown,
                       ),
                     ),
@@ -304,22 +326,22 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Text(
                 makanan.deskripsi,
                 style: const TextStyle(color: SaLinkColors.brown, height: 1.4),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               _buildInfoRow(Icons.location_on_outlined, makanan.namaLokasi),
               const SizedBox(height: 6),
               _buildInfoRow(
                 Icons.access_time,
-                'Layak hingga: ${_formatDateTime(makanan.batasLayakKonsumsi)}',
+                'Batas konsumsi: ${_formatDateTime(makanan.batasLayakKonsumsi)}',
               ),
               const SizedBox(height: 6),
               _buildInfoRow(
                 Icons.person_outline,
-                'Dibagikan oleh @${makanan.pemberi}',
+                'Dibagikan oleh ${makanan.pemberi}',
               ),
               const SizedBox(height: 20),
               if (isOwner)
@@ -369,7 +391,7 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                   },
                   icon: const Icon(Icons.handshake_outlined),
                   label: const Text(
-                    'AJUKAN JANJI TEMU',
+                    'AJUKAN JANJI TEMU →',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -433,13 +455,7 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
           IconButton(
             tooltip: 'Janji Temu Saya',
             icon: const Icon(Icons.handshake_outlined),
-            onPressed: () async {
-              await Navigator.push<void>(
-                context,
-                MaterialPageRoute(builder: (_) => const JanjiTemuPage()),
-              );
-              if (mounted) _loadData();
-            },
+            onPressed: _openJanjiTemu,
           ),
         ],
       ),
@@ -452,6 +468,7 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // HERO CARD
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
@@ -484,9 +501,9 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                           color: SaLinkColors.brown,
                         ),
                         children: [
-                          TextSpan(text: 'SALING BAGI '),
+                          TextSpan(text: 'Saling Bagi '),
                           TextSpan(
-                            text: 'MAKANAN.',
+                            text: 'Makanan.',
                             style: TextStyle(color: SaLinkColors.orange),
                           ),
                         ],
@@ -502,28 +519,63 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    ElevatedButton.icon(
-                      onPressed: () => _openTambahOrEditMakanan(),
-                      icon: const Icon(Icons.add_circle_outline),
-                      label: const Text(
-                        'BAGIKAN MAKANAN →',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: SaLinkColors.orange,
-                        foregroundColor: SaLinkColors.creamLight,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          side: const BorderSide(
-                            color: SaLinkColors.brown,
-                            width: 2,
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        ElevatedButton.icon(
+                          onPressed: () => _openTambahOrEditMakanan(),
+                          icon: const Icon(Icons.add),
+                          label: const Text(
+                            'BAGIKAN MAKANAN',
+                            style: TextStyle(
+                              fontFamily: 'Anton',
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: SaLinkColors.orange,
+                            foregroundColor: SaLinkColors.creamLight,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                              side: const BorderSide(
+                                color: SaLinkColors.brown,
+                                width: 2,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        OutlinedButton.icon(
+                          onPressed: _openJanjiTemu,
+                          icon: const Icon(Icons.calendar_month_outlined),
+                          label: const Text(
+                            'JANJI TEMU SAYA',
+                            style: TextStyle(
+                              fontFamily: 'Anton',
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: SaLinkColors.creamLight,
+                            foregroundColor: SaLinkColors.brown,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 12,
+                            ),
+                            side: const BorderSide(
+                              color: SaLinkColors.brown,
+                              width: 2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(24),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -548,10 +600,10 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'TEMUKAN MAKANAN',
+                          'Temukan Makanan',
                           style: TextStyle(
                             fontFamily: 'Anton',
-                            fontSize: 22,
+                            fontSize: 24,
                             letterSpacing: 0.5,
                             color: SaLinkColors.brown,
                           ),
@@ -782,8 +834,8 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                         'Belum Ada Makanan Dibagikan',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                          fontFamily: 'Anton',
+                          fontSize: 20,
                           color: SaLinkColors.brown,
                         ),
                       ),
@@ -827,8 +879,8 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
                           Text(
                             'Satu Makanan, Banyak Kebaikan.',
                             style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w900,
+                              fontFamily: 'Anton',
+                              fontSize: 20,
                               color: SaLinkColors.creamLight,
                             ),
                           ),
@@ -857,104 +909,215 @@ class _SalingBagiPageState extends State<SalingBagiPage> {
   }
 
   Widget _buildMakananCard(Makanan makanan) {
+    final isOwner =
+        _currentUsername != null && makanan.pemberi == _currentUsername;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: SaLinkColors.creamLight,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: SaLinkColors.brown, width: 2),
         boxShadow: const [
           BoxShadow(color: SaLinkColors.brown, offset: Offset(4, 4)),
         ],
       ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _showDetailAndJanjiSheet(makanan),
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: SaLinkColors.cream,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: SaLinkColors.brown, width: 1.5),
-                    ),
-                    child: const Icon(
-                      Icons.lunch_dining,
-                      color: SaLinkColors.orange,
-                      size: 28,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Stack(
+              children: [
+                Container(
+                  height: 165,
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: SaLinkColors.cream,
+                    border: Border(
+                      bottom: BorderSide(color: SaLinkColors.brown, width: 2),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          makanan.namaMakanan,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                            color: SaLinkColors.brown,
+                  child: makanan.fotoUrl != null
+                      ? Image.network(
+                          makanan.fotoUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const Center(
+                            child: Icon(
+                              Icons.lunch_dining,
+                              color: SaLinkColors.orange,
+                              size: 52,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'oleh @${makanan.pemberi}',
-                          style: const TextStyle(
-                            fontSize: 12,
+                        )
+                      : const Center(
+                          child: Icon(
+                            Icons.lunch_dining,
                             color: SaLinkColors.orange,
-                            fontWeight: FontWeight.w600,
+                            size: 52,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  Container(
+                ),
+                Positioned(
+                  top: 10,
+                  left: 10,
+                  child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: SaLinkColors.yellow,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: SaLinkColors.brown, width: 1.5),
+                      color: Colors.green.shade800,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Text(
-                      '${makanan.porsi} Porsi',
-                      style: const TextStyle(
-                        fontSize: 11,
+                    child: const Text(
+                      '• TERSEDIA',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: SaLinkColors.brown,
+                        letterSpacing: 0.6,
                       ),
                     ),
                   ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'FOOD SHARING',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                          color: SaLinkColors.orange,
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: SaLinkColors.cream,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${makanan.porsi} Porsi',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: SaLinkColors.brown,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    makanan.namaMakanan,
+                    style: const TextStyle(
+                      fontFamily: 'Anton',
+                      fontSize: 20,
+                      color: SaLinkColors.brown,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    makanan.deskripsi,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: SaLinkColors.brown,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Divider(color: SaLinkColors.cream, thickness: 1.5),
+                  const SizedBox(height: 6),
+                  _buildInfoRow(Icons.location_on_outlined, makanan.namaLokasi),
+                  const SizedBox(height: 4),
+                  _buildInfoRow(
+                    Icons.person_outline,
+                    'Dibagikan oleh ${makanan.pemberi}',
+                  ),
+                  const SizedBox(height: 4),
+                  _buildInfoRow(
+                    Icons.schedule,
+                    'Batas konsumsi: ${_formatDateTime(makanan.batasLayakKonsumsi)}',
+                  ),
+                  const SizedBox(height: 14),
+                  if (isOwner)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () =>
+                                _openTambahOrEditMakanan(existing: makanan),
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('EDIT'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: SaLinkColors.brown,
+                              side: const BorderSide(
+                                color: SaLinkColors.brown,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: () => _hapusMakanan(makanan),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: const Text('HAPUS'),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red.shade700,
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => _ajukanJanjiTemu(makanan),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: SaLinkColors.yellow,
+                          foregroundColor: SaLinkColors.brown,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            side: const BorderSide(
+                              color: SaLinkColors.brown,
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        child: const Text(
+                          'AJUKAN JANJI TEMU →',
+                          style: TextStyle(
+                            fontFamily: 'Anton',
+                            fontSize: 15,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Text(
-                makanan.deskripsi,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: SaLinkColors.brown),
-              ),
-              const SizedBox(height: 12),
-              const Divider(color: SaLinkColors.cream, thickness: 1.5),
-              const SizedBox(height: 6),
-              _buildInfoRow(Icons.location_on_outlined, makanan.namaLokasi),
-              const SizedBox(height: 4),
-              _buildInfoRow(
-                Icons.schedule,
-                'Batas: ${_formatDateTime(makanan.batasLayakKonsumsi)}',
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

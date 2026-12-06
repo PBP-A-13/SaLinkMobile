@@ -1,4 +1,7 @@
 class Makanan {
+  static const String mediaHost =
+      'https://muhammad-hasbi52-salink.pws.cs.ui.ac.id';
+
   static const Map<String, String> lokasiChoices = {
     'kanmer': 'Kanmer (Kantin FH)',
     'kanvok': 'Kanvok (Kantin Vokasi)',
@@ -37,6 +40,18 @@ class Makanan {
     this.isAvailable = true,
     required this.pemberi,
   });
+
+  String? get fotoUrl {
+    if (foto == null || foto!.trim().isEmpty) return null;
+    final raw = foto!.trim();
+    if (raw.startsWith('http://') || raw.startsWith('https://')) {
+      return raw;
+    }
+    if (raw.startsWith('/')) {
+      return '$mediaHost$raw';
+    }
+    return '$mediaHost/$raw';
+  }
 
   String get namaLokasi {
     if (namaLokasiServer.isNotEmpty) return namaLokasiServer;
