@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/borrow_item.dart';
+import 'package:salink_mobile/screens/auth/login_page.dart';
+import 'package:salink_mobile/screens/saling_pinjam/pinjam_utils.dart';
+import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_detail_page.dart';
+import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_form_page.dart';
+import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_my_borrows_page.dart';
 import 'package:salink_mobile/screens/saling_pinjam/widgets/pinjam_calendar_widget.dart';
 import 'package:salink_mobile/screens/saling_pinjam/widgets/pinjam_item_card.dart';
+import 'package:salink_mobile/screens/saling_pinjam/widgets/pinjam_request_sheet.dart';
 import 'package:salink_mobile/services/saling_pinjam_service.dart';
+import 'package:salink_mobile/theme/salink_colors.dart';
 import 'package:salink_mobile/widgets/left_drawer.dart';
 
+/// Halaman utama Pinjam, disamakan dengan item_list.html di web:
+/// kalender jadwal, slot "Pinjaman Saya", "Barang bebas dipinjam", dan grid "Barang".
 class SalingPinjamPage extends StatefulWidget {
   const SalingPinjamPage({super.key});
 
@@ -13,48 +22,37 @@ class SalingPinjamPage extends StatefulWidget {
 }
 
 class _SalingPinjamPageState extends State<SalingPinjamPage> {
-  static const darkBrown = Color(0xFF4D2A00);
-  static const primaryRust = Color(0xFFCC6F00);
-  static const marigoldYellow = Color(0xFFF2A900);
-  static const butterBg = Color(0xFFF9E6A8);
-  static const creamInput = Color(0xFFFFF6DC);
-
-  final SalingPinjamService _pinjamService = SalingPinjamService();
-
-  DateTime _selectedDate = DateTime.now();
-  String _selectedCategory = '';
-  String _searchQuery = '';
+  final SalingPinjamService _service = SalingPinjamService();
   final TextEditingController _searchController = TextEditingController();
 
-  List<BorrowItem> _items = [
-    const BorrowItem(
-      id: 'mock-1',
-      name: 'Jas Lab Kimia Fasilkom Size L',
-      description: 'Jas lab bersih, kancing lengkap, siap pakai untuk praktikum dasar.',
-      category: 'ACADEMIC',
-      condition: 'LIKE_NEW',
-      maxDurationDays: 3,
-      depositFee: '20000',
-      pickupLocation: 'Gedung Lama Fasilkom UI',
-      status: 'AVAILABLE',
-      ownerUsername: 'hasbi_cs',
-    ),
-  ];
-  List<ActiveBorrowSlot> _asBorrower = [];
-  List<ActiveBorrowSlot> _asOwner = [];
-  bool _isLoading = false;
+  late DateTime _today;
+  late DateTime _selectedDate;
+  late DateTime _month;
 
-  final List<Map<String, String>> _categories = [
+  String _selectedCategory = '';
+  String _searchQuery = '';
+
+  List<BorrowItem> _items = [];
+  List<ActiveBorrowSlot> _asBorrower = [];
+  bool _loggedIn = false;
+  bool _loading = true;
+  bool _loadFailed = false;
+
+  static const List<Map<String, String>> _categories = [
     {'value': '', 'label': 'Semua Kategori'},
     {'value': 'ACADEMIC', 'label': 'Akademik & Formal'},
+    {'value': 'TRAVEL', 'label': 'Travel & Koper'},
     {'value': 'ELECTRONICS', 'label': 'Elektronik & Aksesori'},
     {'value': 'TOOLS', 'label': 'Peralatan & Hobi'},
-    {'value': 'TRAVEL', 'label': 'Travel & Koper'},
+    {'value': 'OTHER', 'label': 'Lain-lain'},
   ];
 
   @override
   void initState() {
     super.initState();
+    _today = dateOnly(DateTime.now());
+    _selectedDate = _today;
+    _month = DateTime(_today.year, _today.month, 1);
     _loadData();
   }
 
@@ -64,312 +62,186 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
     super.dispose();
   }
 
-  Future<void> _loadData() async {
-    setState(() => _isLoading = true);
-    try {
-      final items = await _pinjamService.fetchItems(
-        query: _searchQuery,
-        category: _selectedCategory,
-      );
-      Map<String, dynamic> myBorrows = {};
-      try {
-        myBorrows = await _pinjamService.fetchMyBorrows();
-      } catch (_) {
-        // Fallback jika belum login
-      }
+  Future<void> _loadData({bool silent = false}) async {
+    if (!silent) setState(() => _loading = true);
 
-      if (mounted) {
-        setState(() {
-          _items = items;
-          _asBorrower = (myBorrows['as_borrower'] as List<ActiveBorrowSlot>?) ?? [];
-          _asOwner = (myBorrows['as_owner'] as List<ActiveBorrowSlot>?) ?? [];
-          _isLoading = false;
-        });
-      }
+    List<BorrowItem> items = [];
+    bool failed = false;
+    try {
+      items = await _service.fetchItems(query: _searchQuery, category: _selectedCategory);
     } catch (_) {
-      if (mounted) {
-        setState(() => _isLoading = false);
+      failed = true;
+    }
+
+    bool loggedIn = await _service.isLoggedIn();
+    List<ActiveBorrowSlot> asBorrower = [];
+    if (loggedIn) {
+      try {
+        final my = await _service.fetchMyBorrows();
+        asBorrower = (my['as_borrower'] as List<ActiveBorrowSlot>?) ?? [];
+      } on PinjamAuthException {
+        loggedIn = false; // token kadaluarsa / ditolak server
+      } catch (e) {
+        // Error lain (server error, API belum deploy, dll) bukan berarti logout
+        if (mounted) {
+          showPinjamSnack(context, 'Pinjaman saya gagal dimuat: ${e.toString().replaceFirst('Exception: ', '')}', error: true);
+        }
       }
     }
+
+    if (!mounted) return;
+    setState(() {
+      _items = items;
+      _asBorrower = asBorrower;
+      _loggedIn = loggedIn;
+      _loadFailed = failed;
+      _loading = false;
+    });
   }
+
+  // ---------- Turunan data (sama dengan logika item_list di web) ----------
+
+  List<ActiveBorrowSlot> get _myActive {
+    final list = _asBorrower.where((s) => kActiveStatuses.contains(s.status)).toList();
+    list.sort((a, b) => a.startDate.compareTo(b.startDate));
+    return list;
+  }
+
+  bool get _slotsFull => _myActive.length >= kMaxActiveBorrows;
+
+  /// Barang yang bisa diajukan: bukan milik sendiri dan tidak sedang dipinjam / dinonaktifkan.
+  List<BorrowItem> get _availableItems =>
+      _items.where((i) => !i.isOwner && i.status == 'AVAILABLE').toList();
+
+  bool _alreadyRequested(BorrowItem item) => _myActive.any((s) => s.item.id == item.id);
+
+  // ---------- Aksi ----------
+
+  Future<void> _goLogin() async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+    if (mounted) _loadData();
+  }
+
+  Future<void> _openMyBorrows() async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const SalingPinjamMyBorrowsPage()),
+    );
+    if (changed == true && mounted) _loadData(silent: true);
+  }
+
+  Future<void> _openDetail(BorrowItem item) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => SalingPinjamDetailPage(itemId: item.id)),
+    );
+    if (changed == true && mounted) _loadData(silent: true);
+  }
+
+  Future<void> _openForm() async {
+    if (!_loggedIn) {
+      showPinjamSnack(context, 'Login dulu untuk meminjamkan barang.', error: true);
+      await _goLogin();
+      return;
+    }
+    final res = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const SalingPinjamFormPage()),
+    );
+    if (res == true && mounted) _loadData(silent: true);
+  }
+
+  Future<void> _request(BorrowItem item) async {
+    final ok = await showPinjamRequestSheet(context, item: item, startDate: _selectedDate);
+    if (ok && mounted) _loadData(silent: true);
+  }
+
+  void _prevMonth() {
+    final prev = DateTime(_month.year, _month.month - 1, 1);
+    setState(() {
+      _month = prev;
+      _selectedDate = prev.isBefore(_today) ? _today : prev;
+    });
+  }
+
+  void _nextMonth() {
+    final next = DateTime(_month.year, _month.month + 1, 1);
+    setState(() {
+      _month = next;
+      _selectedDate = next;
+    });
+  }
+
+  // ---------- UI ----------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: butterBg,
+      backgroundColor: SaLinkColors.cream,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: SaLinkColors.brown,
+        foregroundColor: SaLinkColors.yellow,
+        icon: const Icon(Icons.add),
+        label: Text('PINJAMKAN BARANG', style: anton(13, color: SaLinkColors.yellow, spacing: 0.5)),
+        onPressed: _openForm,
+      ),
       appBar: AppBar(
-        backgroundColor: darkBrown,
-        foregroundColor: marigoldYellow,
+        backgroundColor: SaLinkColors.brown,
+        foregroundColor: SaLinkColors.yellow,
         elevation: 0,
-        title: const Text(
-          'SaLink - Pinjam',
-          style: TextStyle(
-            fontFamily: 'Anton',
-            fontSize: 22,
-            letterSpacing: 1.2,
-          ),
-        ),
+        title: Text('SaLink - Pinjam', style: anton(22, color: SaLinkColors.yellow, spacing: 1.2)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.history_rounded),
-            tooltip: 'Riwayat & Konfirmasi',
-            onPressed: () => _showMyBorrowsSheet(context),
+            icon: const Icon(Icons.inventory_2_outlined),
+            tooltip: 'Pinjaman Saya',
+            onPressed: _openMyBorrows,
           ),
         ],
       ),
       drawer: const LeftDrawer(),
       body: RefreshIndicator(
-        color: primaryRust,
+        color: SaLinkColors.orange,
         onRefresh: _loadData,
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header Badge & Titik Temu
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: creamInput,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: darkBrown, width: 2),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.handyman, color: primaryRust, size: 22),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'SALING PINJAM UI',
-                            style: TextStyle(
-                              fontFamily: 'Anton',
-                              fontSize: 15,
-                              color: darkBrown,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                          Text(
-                            'Peminjaman peralatan & perlengkapan kampus terverifikasi dua arah.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: darkBrown.withValues(alpha: 0.8),
-                              height: 1.2,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Search Bar
-              TextField(
-                controller: _searchController,
-                style: const TextStyle(fontSize: 13, color: darkBrown),
-                decoration: InputDecoration(
-                  hintText: 'Cari jas lab, kalkulator, carrier...',
-                  hintStyle: TextStyle(fontSize: 12, color: darkBrown.withValues(alpha: 0.5)),
-                  prefixIcon: const Icon(Icons.search, size: 20, color: primaryRust),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear, size: 18),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() => _searchQuery = '');
-                            _loadData();
-                          },
-                        )
-                      : null,
-                  filled: true,
-                  fillColor: creamInput,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: const BorderSide(color: darkBrown, width: 2),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: const BorderSide(color: darkBrown, width: 2),
-                  ),
-                ),
-                onSubmitted: (val) {
-                  setState(() => _searchQuery = val.trim());
-                  _loadData();
-                },
-              ),
-
-              const SizedBox(height: 12),
-
-              // Category Pills
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: _categories.map((cat) {
-                    final isSelected = _selectedCategory == cat['value'];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(
-                          cat['label']!,
-                          style: TextStyle(
-                            fontFamily: 'Anton',
-                            fontSize: 11,
-                            letterSpacing: 0.5,
-                            color: isSelected ? Colors.white : darkBrown,
-                          ),
-                        ),
-                        selected: isSelected,
-                        selectedColor: primaryRust,
-                        backgroundColor: creamInput,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          side: const BorderSide(color: darkBrown, width: 1.5),
-                        ),
-                        onSelected: (selected) {
-                          setState(() {
-                            _selectedCategory = selected ? cat['value']! : '';
-                          });
-                          _loadData();
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-
-              const SizedBox(height: 14),
-
-              // Slot Pinjaman Saya yang Sedang Aktif
-              if (_asBorrower.isNotEmpty || _asOwner.isNotEmpty) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'STATUS SERAH-TERIMA DUA ARAH',
-                      style: TextStyle(
-                        fontFamily: 'Anton',
-                        fontSize: 14,
-                        color: darkBrown,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => _showMyBorrowsSheet(context),
-                      child: const Text(
-                        'Lihat Semua',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: primaryRust,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ..._asBorrower.take(2).map((slot) => _buildTwoWaySlotCard(slot, isOwner: false)),
-                ..._asOwner.take(2).map((slot) => _buildTwoWaySlotCard(slot, isOwner: true)),
-                const SizedBox(height: 14),
-              ],
-
-              // Kalender Peminjaman
-              PinjamCalendarWidget(
-                selectedDate: _selectedDate,
-                onDateSelected: (date) {
-                  setState(() {
-                    _selectedDate = date;
-                  });
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Section Barang Siap Pinjam
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'BARANG TERSEDIA (${_items.length})',
-                    style: const TextStyle(
-                      fontFamily: 'Anton',
-                      fontSize: 15,
-                      color: darkBrown,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                  Text(
-                    _formatDateHeader(_selectedDate),
-                    style: const TextStyle(
-                      fontFamily: 'Anton',
-                      fontSize: 12,
-                      color: primaryRust,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                ],
-              ),
-
+              _buildSearch(),
               const SizedBox(height: 10),
+              _buildCategoryChips(),
+              const SizedBox(height: 18),
 
-              // Grid Katalog Barang
-              if (_isLoading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40),
-                    child: CircularProgressIndicator(color: primaryRust),
-                  ),
-                )
-              else if (_items.isEmpty)
-                Container(
-                  padding: const EdgeInsets.all(32),
-                  decoration: BoxDecoration(
-                    color: creamInput,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: darkBrown, width: 2),
-                  ),
-                  child: const Center(
-                    child: Column(
-                      children: [
-                        Icon(Icons.inventory_2_outlined, size: 40, color: primaryRust),
-                        SizedBox(height: 8),
-                        Text(
-                          'Belum Ada Barang Pinjaman',
-                          style: TextStyle(fontFamily: 'Anton', fontSize: 14, color: darkBrown),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    childAspectRatio: 0.62,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: 12,
-                  ),
-                  itemCount: _items.length,
-                  itemBuilder: (ctx, index) {
-                    final item = _items[index];
-                    return PinjamItemCard(
-                      item: item,
-                      onTap: () => _showBorrowDialog(context, item),
-                    );
-                  },
-                ),
+              // Tanggal hari ini + kalender
+              Text(formatLabel(_today), style: anton(26, spacing: 0.3)),
+              const SizedBox(height: 10),
+              PinjamCalendarWidget(
+                month: _month,
+                selectedDate: _selectedDate,
+                bookings: _myActive,
+                onDateSelected: (d) => setState(() => _selectedDate = d),
+                onPrevMonth: _month.isAfter(DateTime(_today.year, _today.month, 1)) ? _prevMonth : null,
+                onNextMonth: _nextMonth,
+              ),
 
-              const SizedBox(height: 24),
+              // Pinjaman Saya
+              const SizedBox(height: 22),
+              Text('Pinjaman Saya', style: anton(22)),
+              const SizedBox(height: 10),
+              _buildMySlots(),
+
+              // Barang bebas dipinjam
+              const SizedBox(height: 22),
+              Text('Barang bebas dipinjam · ${formatLabel(_selectedDate)}', style: anton(18)),
+              const SizedBox(height: 10),
+              _buildAvailableList(),
+
+              // Grid semua barang
+              const SizedBox(height: 22),
+              Text('Barang', style: anton(22)),
+              const SizedBox(height: 10),
+              _buildItemGrid(),
             ],
           ),
         ),
@@ -377,337 +249,316 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
     );
   }
 
-  Widget _buildTwoWaySlotCard(ActiveBorrowSlot slot, {required bool isOwner}) {
+  Widget _buildSearch() {
+    return TextField(
+      controller: _searchController,
+      style: const TextStyle(fontSize: 13, color: SaLinkColors.brown),
+      decoration: InputDecoration(
+        hintText: 'Cari jas lab, kalkulator, carrier...',
+        hintStyle: TextStyle(fontSize: 12, color: SaLinkColors.brown.withValues(alpha: 0.5)),
+        prefixIcon: const Icon(Icons.search, size: 20, color: SaLinkColors.orange),
+        suffixIcon: _searchQuery.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                  _loadData();
+                },
+              )
+            : null,
+        filled: true,
+        fillColor: SaLinkColors.creamLight,
+        contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(999),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      onSubmitted: (val) {
+        setState(() => _searchQuery = val.trim());
+        _loadData();
+      },
+    );
+  }
+
+  Widget _buildCategoryChips() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: _categories.map((cat) {
+          final isSelected = _selectedCategory == cat['value'];
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _selectedCategory = cat['value']!);
+                _loadData();
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: isSelected ? SaLinkColors.brown : SaLinkColors.creamLight,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  cat['label']!,
+                  style: anton(11, color: isSelected ? SaLinkColors.yellow : SaLinkColors.brown),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  /// Panel oranye "Pinjaman Saya" dengan 2 slot, seperti di web.
+  Widget _buildMySlots() {
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: creamInput,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: darkBrown, width: 1.8),
+        color: SaLinkColors.orange,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: !_loggedIn
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Login untuk melihat pinjaman kamu.', style: anton(13, color: Colors.white)),
+                const SizedBox(height: 14),
+                PinjamButton(label: 'Login', dense: true, onPressed: _goLogin),
+              ],
+            )
+          : _buildSlotList(),
+    );
+  }
+
+  Widget _buildSlotList() {
+    final active = _myActive;
+    final shown = active.take(kMaxActiveBorrows).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${active.length} dari $kMaxActiveBorrows slot terpakai',
+          style: anton(11, color: Colors.white.withValues(alpha: 0.9)),
+        ),
+        const SizedBox(height: 10),
+        for (var i = 0; i < kMaxActiveBorrows; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: i < shown.length ? _slotCard(shown[i]) : _emptySlot(i + 1),
+          ),
+        const SizedBox(height: 2),
+        Align(
+          alignment: Alignment.centerRight,
+          child: GestureDetector(
+            onTap: _openMyBorrows,
+            child: Text('Lihat semua pinjaman →', style: anton(11, color: Colors.white)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _emptySlot(int n) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          'Slot $n kosong',
+          textAlign: TextAlign.center,
+          style: anton(11, color: Colors.white.withValues(alpha: 0.85)),
+        ),
+      );
+
+  Widget _slotCard(ActiveBorrowSlot slot) {
+    return GestureDetector(
+      onTap: _openMyBorrows,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: SaLinkColors.creamLight,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            PinjamImage(url: slot.item.imageUrl, size: 48, radius: 12, iconSize: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(slot.item.name, style: anton(14), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${formatDMY(slot.startDate)} - ${formatDMY(slot.endDate)}',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: SaLinkColors.brown.withValues(alpha: 0.75),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  StatusPill.request(slot.status),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAvailableList() {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(28),
+        child: Center(child: CircularProgressIndicator(color: SaLinkColors.orange)),
+      );
+    }
+    if (_loadFailed) {
+      return _emptyBox('Barang tidak bisa dimuat. Tarik layar ke bawah untuk coba lagi.');
+    }
+    final available = _availableItems;
+    if (available.isEmpty) {
+      return _emptyBox('Tidak ada barang yang bebas dipinjam di tanggal ini.');
+    }
+    return Column(children: available.map(_availableRow).toList());
+  }
+
+  Widget _emptyBox(String text) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: SaLinkColors.creamLight,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: SaLinkColors.brown.withValues(alpha: 0.7),
+          ),
+        ),
+      );
+
+  Widget _availableRow(BorrowItem item) {
+    final requested = _alreadyRequested(item);
+
+    String buttonLabel;
+    VoidCallback? onPressed;
+    if (!_loggedIn) {
+      buttonLabel = 'Login untuk Meminjam';
+      onPressed = _goLogin;
+    } else if (requested) {
+      buttonLabel = 'Sudah diajukan';
+      onPressed = null;
+    } else if (_slotsFull) {
+      buttonLabel = 'Slot penuh';
+      onPressed = null;
+    } else {
+      buttonLabel = 'Pinjam';
+      onPressed = () => _request(item);
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: SaLinkColors.creamLight,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: isOwner ? primaryRust : marigoldYellow,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  isOwner ? 'BARANG SAYA DIPINJAM' : 'SAYA MEMINJAM',
-                  style: const TextStyle(
-                    fontFamily: 'Anton',
-                    fontSize: 9,
-                    color: darkBrown,
+          GestureDetector(
+            onTap: () => _openDetail(item),
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                PinjamImage(url: item.imageUrl, size: 74, radius: 14, iconSize: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.name.toUpperCase(), style: anton(17)),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.pickupLocation,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: SaLinkColors.orange,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        item.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: SaLinkColors.brown,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Maks ${item.maxDurationDays} hari · '
+                        '${depositLabel(item.depositFee) == 'Tanpa jaminan' ? 'tanpa jaminan' : 'jaminan ${depositLabel(item.depositFee)}'}'
+                        ' · milik ${item.ownerUsername}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: SaLinkColors.brown.withValues(alpha: 0.7),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              const Spacer(),
-              Text(
-                slot.statusDisplay,
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: primaryRust,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            slot.item.name,
-            style: const TextStyle(
-              fontFamily: 'Anton',
-              fontSize: 14,
-              color: darkBrown,
+              ],
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            'Titik Temu: ${slot.item.pickupLocation}',
-            style: const TextStyle(fontSize: 11, color: darkBrown),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: PinjamButton(label: buttonLabel, dense: true, onPressed: onPressed),
           ),
-          if (slot.handoverStatusDisplay.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              slot.handoverStatusDisplay,
-              style: const TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: primaryRust),
-            ),
-          ],
-          if (slot.returnStatusDisplay.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              slot.returnStatusDisplay,
-              style: const TextStyle(fontSize: 10, fontStyle: FontStyle.italic, color: primaryRust),
-            ),
-          ],
-          if (slot.canConfirmHandover || slot.canConfirmReturn) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              height: 32,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: darkBrown,
-                  foregroundColor: marigoldYellow,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                ),
-                onPressed: () => _handleTwoWayAction(slot),
-                child: Text(
-                  slot.canConfirmHandover
-                      ? (isOwner ? 'KONFIRMASI SERAHKAN BARANG' : 'KONFIRMASI TERIMA BARANG')
-                      : (isOwner ? 'KONFIRMASI TERIMA KEMBALI' : 'KONFIRMASI KEMBALIKAN BARANG'),
-                  style: const TextStyle(fontFamily: 'Anton', fontSize: 11),
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 
-  Future<void> _handleTwoWayAction(ActiveBorrowSlot slot) async {
-    if (slot.canConfirmHandover) {
-      final res = await _pinjamService.confirmHandover(slot.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? 'Konfirmasi serah-terima dicatat.')),
-        );
-        _loadData();
-      }
-    } else if (slot.canConfirmReturn) {
-      final res = await _pinjamService.confirmReturn(slot.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(res['message'] ?? 'Konfirmasi pengembalian dicatat.')),
-        );
-        _loadData();
-      }
+  Widget _buildItemGrid() {
+    if (_loading) return const SizedBox.shrink();
+    if (_items.isEmpty) {
+      return _emptyBox('Belum ada barang pinjaman.');
     }
-  }
-
-  void _showMyBorrowsSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        height: MediaQuery.of(context).size.height * 0.75,
-        decoration: const BoxDecoration(
-          color: butterBg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(top: BorderSide(color: darkBrown, width: 3)),
-        ),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        child: Column(
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: darkBrown.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'DAFTAR PINJAMAN DUA ARAH',
-              style: TextStyle(fontFamily: 'Anton', fontSize: 18, color: darkBrown),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: DefaultTabController(
-                length: 2,
-                child: Column(
-                  children: [
-                    TabBar(
-                      labelColor: darkBrown,
-                      indicatorColor: primaryRust,
-                      labelStyle: const TextStyle(fontFamily: 'Anton', fontSize: 12),
-                      tabs: [
-                        Tab(text: 'Saya Pinjam (${_asBorrower.length})'),
-                        Tab(text: 'Barang Saya Dipinjam (${_asOwner.length})'),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          _asBorrower.isEmpty
-                              ? const Center(child: Text('Belum ada pinjaman diajukan.'))
-                              : ListView.builder(
-                                  itemCount: _asBorrower.length,
-                                  itemBuilder: (c, i) => _buildTwoWaySlotCard(_asBorrower[i], isOwner: false),
-                                ),
-                          _asOwner.isEmpty
-                              ? const Center(child: Text('Belum ada pengajuan masuk.'))
-                              : ListView.builder(
-                                  itemCount: _asOwner.length,
-                                  itemBuilder: (c, i) => _buildTwoWaySlotCard(_asOwner[i], isOwner: true),
-                                ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 0.82,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 12,
       ),
+      itemCount: _items.length,
+      itemBuilder: (_, i) {
+        final item = _items[i];
+        return PinjamItemCard(item: item, onTap: () => _openDetail(item));
+      },
     );
-  }
-
-  void _showBorrowDialog(BuildContext context, BorrowItem item) {
-    DateTime reqStart = DateTime.now();
-    DateTime reqEnd = DateTime.now().add(Duration(days: item.maxDurationDays > 1 ? 2 : 1));
-    final notesController = TextEditingController();
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
-          decoration: const BoxDecoration(
-            color: creamInput,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: darkBrown, width: 3)),
-          ),
-          padding: EdgeInsets.fromLTRB(
-            20,
-            16,
-            20,
-            24 + MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: darkBrown.withValues(alpha: 0.3),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                item.name.toUpperCase(),
-                style: const TextStyle(
-                  fontFamily: 'Anton',
-                  fontSize: 20,
-                  color: darkBrown,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${item.categoryDisplay} · Milik @${item.ownerUsername}',
-                style: const TextStyle(fontSize: 12, color: primaryRust, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                item.description,
-                style: const TextStyle(fontSize: 13, color: darkBrown, height: 1.4),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Icon(Icons.schedule, size: 16, color: primaryRust),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Maksimal Pinjam ${item.maxDurationDays} Hari',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: darkBrown),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  const Icon(Icons.location_on_outlined, size: 16, color: primaryRust),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      item.pickupLocation,
-                      style: const TextStyle(fontSize: 12, color: darkBrown),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: notesController,
-                decoration: const InputDecoration(
-                  labelText: 'Pesan / Keperluan Pinjam',
-                  hintText: 'Contoh: Untuk praktikum lab hari Kamis',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryRust,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      onPressed: () async {
-                        Navigator.pop(ctx);
-                        final messenger = ScaffoldMessenger.of(context);
-                        final res = await _pinjamService.requestBorrow(
-                          itemId: item.id,
-                          startDate: reqStart,
-                          endDate: reqEnd,
-                          notes: notesController.text.trim(),
-                        );
-                        if (mounted) {
-                          messenger.showSnackBar(
-                            SnackBar(content: Text(res['message'] ?? 'Pengajuan berhasil!')),
-                          );
-                          _loadData();
-                        }
-                      },
-                      child: const Text('AJUKAN PINJAMAN', style: TextStyle(fontFamily: 'Anton')),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: darkBrown, width: 2),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-                    ),
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('TUTUP', style: TextStyle(fontFamily: 'Anton', color: darkBrown)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _formatDateHeader(DateTime date) {
-    const months = [
-      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-    ];
-    return '${date.day} ${months[date.month - 1].toUpperCase()} ${date.year}';
   }
 }
