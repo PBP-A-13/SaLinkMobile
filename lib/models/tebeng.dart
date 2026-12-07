@@ -683,3 +683,19 @@ class RideConversation {
     'messages': messages.map((m) => m.toJson()).toList(),
   };
 }
+
+
+/// Data dummy fallback untuk mode offline & pengujian unit/widget Saling Tebeng.
+final List<RideSchedule> dummyRideSchedules = [
+  RideSchedule(
+    id: 1,
+    date: DateTime(2026, 12, 7),
+    departureTime: '08:00',
+    origin: 'Stasiun UI',
+    destination: 'Fasilkom UI',
+  ),
+];
+
+final List<RideBooking> dummyRideBookings = [];
+
+final List<RideConversation> dummyRideConversations = [];

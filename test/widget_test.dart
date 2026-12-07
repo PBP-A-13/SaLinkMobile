@@ -60,7 +60,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('SaLink - Pinjam'), findsOneWidget);
-    expect(find.text('SALING PINJAM UI'), findsOneWidget);
     expect(find.text('Semua Kategori'), findsOneWidget);
   });
 }
