@@ -2,10 +2,10 @@ import 'dart:convert';
 
 /// Mengubah JSON array string menjadi list [RideSchedule].
 List<RideSchedule> rideScheduleFromJson(String str) => List<RideSchedule>.from(
-      (json.decode(str) as List<dynamic>).map(
-        (x) => RideSchedule.fromJson(x as Map<String, dynamic>),
-      ),
-    );
+  (json.decode(str) as List<dynamic>).map(
+    (x) => RideSchedule.fromJson(x as Map<String, dynamic>),
+  ),
+);
 
 /// Mengubah list [RideSchedule] menjadi JSON array string.
 String rideScheduleToJson(List<RideSchedule> data) =>
@@ -13,10 +13,10 @@ String rideScheduleToJson(List<RideSchedule> data) =>
 
 /// Mengubah JSON array string menjadi list [RideBooking].
 List<RideBooking> rideBookingFromJson(String str) => List<RideBooking>.from(
-      (json.decode(str) as List<dynamic>).map(
-        (x) => RideBooking.fromJson(x as Map<String, dynamic>),
-      ),
-    );
+  (json.decode(str) as List<dynamic>).map(
+    (x) => RideBooking.fromJson(x as Map<String, dynamic>),
+  ),
+);
 
 /// Mengubah list [RideBooking] menjadi JSON array string.
 String rideBookingToJson(List<RideBooking> data) =>
@@ -24,10 +24,10 @@ String rideBookingToJson(List<RideBooking> data) =>
 
 /// Mengubah JSON array string menjadi list [RideRequest].
 List<RideRequest> rideRequestFromJson(String str) => List<RideRequest>.from(
-      (json.decode(str) as List<dynamic>).map(
-        (x) => RideRequest.fromJson(x as Map<String, dynamic>),
-      ),
-    );
+  (json.decode(str) as List<dynamic>).map(
+    (x) => RideRequest.fromJson(x as Map<String, dynamic>),
+  ),
+);
 
 /// Mengubah list [RideRequest] menjadi JSON array string.
 String rideRequestToJson(List<RideRequest> data) =>
@@ -110,10 +110,7 @@ class TebengTimeChoice {
   /// Format tampilan UI (`HH.mm`).
   final String label;
 
-  const TebengTimeChoice({
-    required this.value,
-    required this.label,
-  });
+  const TebengTimeChoice({required this.value, required this.label});
 }
 
 /// Konstanta lokasi, jam, harga, kapasitas, dan hari dari modul `saling_tebeng`.
@@ -152,23 +149,23 @@ class TebengConstants {
   ];
 
   /// Daftar lokasi terurut alfabet untuk dropdown pencarian & penawaran.
-  static List<String> get sortedLocations => List<String>.from(locations)..sort();
+  static List<String> get sortedLocations =>
+      List<String>.from(locations)..sort();
 
   /// Pilihan jam berangkat dari 06:00 hingga 21:30 setiap 30 menit.
   static final List<TebengTimeChoice> timeChoices = [
     for (int h = 6; h < 22; h++)
       for (final m in const [0, 30])
         TebengTimeChoice(
-          value: '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}',
-          label: '${h.toString().padLeft(2, '0')}.${m.toString().padLeft(2, '0')}',
+          value:
+              '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}',
+          label:
+              '${h.toString().padLeft(2, '0')}.${m.toString().padLeft(2, '0')}',
         ),
   ];
 
   /// Tarif default per jenis kendaraan.
-  static const Map<String, int> priceByType = {
-    'motor': 5000,
-    'mobil': 7000,
-  };
+  static const Map<String, int> priceByType = {'motor': 5000, 'mobil': 7000};
 
   /// Tarif valid per jenis kendaraan sesuai validasi `RideSchedule.clean()`.
   static const Map<String, List<int>> allowedPricesByType = {
@@ -177,10 +174,7 @@ class TebengConstants {
   };
 
   /// Kapasitas penumpang maksimal per jenis kendaraan.
-  static const Map<String, int> maxCapacityByType = {
-    'motor': 2,
-    'mobil': 8,
-  };
+  static const Map<String, int> maxCapacityByType = {'motor': 2, 'mobil': 8};
 
   /// Nama hari kerja mingguan untuk penawaran tebengan.
   static const List<String> dayNames = [
@@ -242,8 +236,8 @@ class Vehicle {
     return Vehicle(
       id: _parseInt(json['id']),
       ownerId: _parseNullableInt(json['owner_id'] ?? ownerRaw),
-      ownerUsername: json['owner_username']?.toString() ??
-          _parseUsername(ownerRaw),
+      ownerUsername:
+          json['owner_username']?.toString() ?? _parseUsername(ownerRaw),
       vehicleType: json['vehicle_type']?.toString() ?? 'motor',
       brand: json['brand']?.toString() ?? '',
       model: json['model']?.toString() ?? '',
@@ -254,16 +248,16 @@ class Vehicle {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'owner_id': ownerId,
-        'owner_username': ownerUsername,
-        'vehicle_type': vehicleType,
-        'brand': brand,
-        'model': model,
-        'license_plate': licensePlate,
-        'capacity': capacity,
-        'is_active': isActive,
-      };
+    'id': id,
+    'owner_id': ownerId,
+    'owner_username': ownerUsername,
+    'vehicle_type': vehicleType,
+    'brand': brand,
+    'model': model,
+    'license_plate': licensePlate,
+    'capacity': capacity,
+    'is_active': isActive,
+  };
 }
 
 /// Model penawaran tebengan dari seorang driver dengan satu kendaraan.
@@ -296,9 +290,10 @@ class RideOffer {
     return RideOffer(
       id: _parseInt(json['id']),
       driverId: _parseNullableInt(json['driver_id'] ?? driverRaw),
-      driverUsername: json['driver_username']?.toString() ??
-          _parseUsername(driverRaw),
-      vehicleId: _parseNullableInt(json['vehicle_id'] ?? vehicleRaw) ??
+      driverUsername:
+          json['driver_username']?.toString() ?? _parseUsername(driverRaw),
+      vehicleId:
+          _parseNullableInt(json['vehicle_id'] ?? vehicleRaw) ??
           parsedVehicle?.id,
       vehicle: parsedVehicle,
       createdAt: _parseDateTime(json['created_at']),
@@ -307,14 +302,14 @@ class RideOffer {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'driver_id': driverId,
-        'driver_username': driverUsername,
-        'vehicle_id': vehicleId ?? vehicle?.id,
-        if (vehicle != null) 'vehicle': vehicle!.toJson(),
-        'created_at': createdAt.toIso8601String(),
-        'is_active': isActive,
-      };
+    'id': id,
+    'driver_id': driverId,
+    'driver_username': driverUsername,
+    'vehicle_id': vehicleId ?? vehicle?.id,
+    if (vehicle != null) 'vehicle': vehicle!.toJson(),
+    'created_at': createdAt.toIso8601String(),
+    'is_active': isActive,
+  };
 }
 
 /// Model jadwal perjalanan tebengan (berulang setiap hari yang sama tiap minggu).
@@ -379,7 +374,8 @@ class RideSchedule {
 
     return RideSchedule(
       id: _parseInt(json['id']),
-      rideOfferId: _parseNullableInt(json['ride_offer_id'] ?? offerRaw) ??
+      rideOfferId:
+          _parseNullableInt(json['ride_offer_id'] ?? offerRaw) ??
           parsedOffer?.id,
       rideOffer: parsedOffer,
       date: _parseDateTime(json['date']),
@@ -398,22 +394,22 @@ class RideSchedule {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'ride_offer_id': rideOfferId ?? rideOffer?.id,
-        if (rideOffer != null) 'ride_offer': rideOffer!.toJson(),
-        'date': _formatDateOnly(date),
-        'departure_time': departureTime,
-        'origin': origin,
-        'destination': destination,
-        'origin_latitude': originLatitude,
-        'origin_longitude': originLongitude,
-        'destination_latitude': destinationLatitude,
-        'destination_longitude': destinationLongitude,
-        'available_seats': availableSeats,
-        'total_seats': totalSeats,
-        'price': price,
-        'is_active': isActive,
-      };
+    'id': id,
+    'ride_offer_id': rideOfferId ?? rideOffer?.id,
+    if (rideOffer != null) 'ride_offer': rideOffer!.toJson(),
+    'date': _formatDateOnly(date),
+    'departure_time': departureTime,
+    'origin': origin,
+    'destination': destination,
+    'origin_latitude': originLatitude,
+    'origin_longitude': originLongitude,
+    'destination_latitude': destinationLatitude,
+    'destination_longitude': destinationLongitude,
+    'available_seats': availableSeats,
+    'total_seats': totalSeats,
+    'price': price,
+    'is_active': isActive,
+  };
 }
 
 /// Model permintaan tebengan oleh penumpang.
@@ -464,7 +460,8 @@ class RideRequest {
     return RideRequest(
       id: _parseInt(json['id']),
       passengerId: _parseNullableInt(json['passenger_id'] ?? passengerRaw),
-      passengerUsername: json['passenger_username']?.toString() ??
+      passengerUsername:
+          json['passenger_username']?.toString() ??
           _parseUsername(passengerRaw),
       date: _parseDateTime(json['date']),
       requestedTime: json['requested_time']?.toString() ?? '08:00',
@@ -480,20 +477,20 @@ class RideRequest {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'passenger_id': passengerId,
-        'passenger_username': passengerUsername,
-        'date': _formatDateOnly(date),
-        'requested_time': requestedTime,
-        'origin': origin,
-        'destination': destination,
-        'origin_latitude': originLatitude,
-        'origin_longitude': originLongitude,
-        'destination_latitude': destinationLatitude,
-        'destination_longitude': destinationLongitude,
-        'status': status,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'passenger_id': passengerId,
+    'passenger_username': passengerUsername,
+    'date': _formatDateOnly(date),
+    'requested_time': requestedTime,
+    'origin': origin,
+    'destination': destination,
+    'origin_latitude': originLatitude,
+    'origin_longitude': originLongitude,
+    'destination_latitude': destinationLatitude,
+    'destination_longitude': destinationLongitude,
+    'status': status,
+    'created_at': createdAt.toIso8601String(),
+  };
 }
 
 /// Model pemesanan kursi tebengan oleh penumpang pada tanggal tertentu.
@@ -540,11 +537,12 @@ class RideBooking {
       id: _parseInt(json['id']),
       rideScheduleId:
           _parseNullableInt(json['ride_schedule_id'] ?? scheduleRaw) ??
-              parsedSchedule?.id,
+          parsedSchedule?.id,
       rideSchedule: parsedSchedule,
       rideDate: _parseDateTime(json['ride_date']),
       passengerId: _parseNullableInt(json['passenger_id'] ?? passengerRaw),
-      passengerUsername: json['passenger_username']?.toString() ??
+      passengerUsername:
+          json['passenger_username']?.toString() ??
           _parseUsername(passengerRaw),
       seats: _parseInt(json['seats'], 1),
       status: json['status']?.toString() ?? 'pending',
@@ -553,16 +551,16 @@ class RideBooking {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'ride_schedule_id': rideScheduleId ?? rideSchedule?.id,
-        if (rideSchedule != null) 'ride_schedule': rideSchedule!.toJson(),
-        'ride_date': _formatDateOnly(rideDate),
-        'passenger_id': passengerId,
-        'passenger_username': passengerUsername,
-        'seats': seats,
-        'status': status,
-        'booked_at': bookedAt.toIso8601String(),
-      };
+    'id': id,
+    'ride_schedule_id': rideScheduleId ?? rideSchedule?.id,
+    if (rideSchedule != null) 'ride_schedule': rideSchedule!.toJson(),
+    'ride_date': _formatDateOnly(rideDate),
+    'passenger_id': passengerId,
+    'passenger_username': passengerUsername,
+    'seats': seats,
+    'status': status,
+    'booked_at': bookedAt.toIso8601String(),
+  };
 }
 
 /// Model pesan obrolan pada percakapan Saling Tebeng.
@@ -600,7 +598,8 @@ class RideChatMessage {
         json['conversation_id'] ?? json['conversation'],
       ),
       senderId: _parseNullableInt(json['sender_id'] ?? senderRaw),
-      senderUsername: json['sender_username']?.toString() ??
+      senderUsername:
+          json['sender_username']?.toString() ??
           _parseUsername(senderRaw, 'Mahasiswa UI'),
       isMe: json['is_me'] as bool?,
       message: json['message']?.toString() ?? '',
@@ -611,15 +610,15 @@ class RideChatMessage {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'conversation_id': conversationId,
-        'sender_id': senderId,
-        'sender': senderUsername,
-        if (isMe != null) 'is_me': isMe,
-        'message': message,
-        'created_at': createdAt?.toIso8601String() ?? createdAtDisplay,
-        'is_read': isRead,
-      };
+    'id': id,
+    'conversation_id': conversationId,
+    'sender_id': senderId,
+    'sender': senderUsername,
+    if (isMe != null) 'is_me': isMe,
+    'message': message,
+    'created_at': createdAt?.toIso8601String() ?? createdAtDisplay,
+    'is_read': isRead,
+  };
 }
 
 /// Model ruang percakapan antara driver dan calon penumpang pada suatu jadwal.
@@ -656,211 +655,31 @@ class RideConversation {
       id: _parseInt(json['id']),
       rideScheduleId:
           _parseNullableInt(json['ride_schedule_id'] ?? scheduleRaw) ??
-              parsedSchedule?.id,
+          parsedSchedule?.id,
       rideSchedule: parsedSchedule,
       passengerId: _parseNullableInt(json['passenger_id'] ?? passengerRaw),
-      passengerUsername: json['passenger_username']?.toString() ??
+      passengerUsername:
+          json['passenger_username']?.toString() ??
           _parseUsername(passengerRaw),
       createdAt: _parseDateTime(json['created_at']),
       updatedAt: _parseDateTime(json['updated_at']),
       messages: messagesRaw is List
           ? messagesRaw
-              .whereType<Map<String, dynamic>>()
-              .map(RideChatMessage.fromJson)
-              .toList()
+                .whereType<Map<String, dynamic>>()
+                .map(RideChatMessage.fromJson)
+                .toList()
           : const [],
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'ride_schedule_id': rideScheduleId ?? rideSchedule?.id,
-        if (rideSchedule != null) 'ride_schedule': rideSchedule!.toJson(),
-        'passenger_id': passengerId,
-        'passenger_username': passengerUsername,
-        'created_at': createdAt.toIso8601String(),
-        'updated_at': updatedAt.toIso8601String(),
-        'messages': messages.map((m) => m.toJson()).toList(),
-      };
+    'id': id,
+    'ride_schedule_id': rideScheduleId ?? rideSchedule?.id,
+    if (rideSchedule != null) 'ride_schedule': rideSchedule!.toJson(),
+    'passenger_id': passengerId,
+    'passenger_username': passengerUsername,
+    'created_at': createdAt.toIso8601String(),
+    'updated_at': updatedAt.toIso8601String(),
+    'messages': messages.map((m) => m.toJson()).toList(),
+  };
 }
-
-/// Data dummy kendaraan untuk pengembangan UI sebelum koneksi API DRF.
-final List<Vehicle> dummyVehicles = [
-  const Vehicle(
-    id: 1,
-    ownerId: 101,
-    ownerUsername: 'hasbi_cs',
-    vehicleType: 'motor',
-    brand: 'Honda',
-    model: 'Vario 160',
-    licensePlate: 'B 4123 UI',
-    capacity: 1,
-  ),
-  const Vehicle(
-    id: 2,
-    ownerId: 102,
-    ownerUsername: 'balqis_r',
-    vehicleType: 'mobil',
-    brand: 'Toyota',
-    model: 'Avanza',
-    licensePlate: 'B 2045 SAL',
-    capacity: 4,
-  ),
-  const Vehicle(
-    id: 3,
-    ownerId: 103,
-    ownerUsername: 'alief_m',
-    vehicleType: 'motor',
-    brand: 'Yamaha',
-    model: 'NMAX',
-    licensePlate: 'B 3390 DEP',
-    capacity: 1,
-  ),
-];
-
-/// Data dummy penawaran tebengan.
-final List<RideOffer> dummyRideOffers = [
-  RideOffer(
-    id: 1,
-    driverId: 101,
-    driverUsername: 'hasbi_cs',
-    vehicleId: 1,
-    vehicle: dummyVehicles[0],
-    createdAt: DateTime.now().subtract(const Duration(days: 2)),
-  ),
-  RideOffer(
-    id: 2,
-    driverId: 102,
-    driverUsername: 'balqis_r',
-    vehicleId: 2,
-    vehicle: dummyVehicles[1],
-    createdAt: DateTime.now().subtract(const Duration(days: 1)),
-  ),
-  RideOffer(
-    id: 3,
-    driverId: 103,
-    driverUsername: 'alief_m',
-    vehicleId: 3,
-    vehicle: dummyVehicles[2],
-    createdAt: DateTime.now().subtract(const Duration(hours: 6)),
-  ),
-];
-
-/// Data dummy jadwal tebengan kampus UI (mengikuti aturan tarif & kapasitas Django).
-final List<RideSchedule> dummyRideSchedules = [
-  RideSchedule(
-    id: 1,
-    rideOfferId: 1,
-    rideOffer: dummyRideOffers[0],
-    date: DateTime.now(),
-    departureTime: '08:00',
-    origin: 'Stasiun UI',
-    destination: 'Fakultas Ilmu Komputer, Gedung Baru',
-    originLatitude: -6.3607,
-    originLongitude: 106.8318,
-    destinationLatitude: -6.3646,
-    destinationLongitude: 106.8287,
-    availableSeats: 1,
-    totalSeats: 1,
-    price: 5000,
-  ),
-  RideSchedule(
-    id: 2,
-    rideOfferId: 2,
-    rideOffer: dummyRideOffers[1],
-    date: DateTime.now(),
-    departureTime: '08:30',
-    origin: 'Stasiun Pondok Cina',
-    destination: 'Fakultas Ekonomi dan Bisnis',
-    originLatitude: -6.3688,
-    originLongitude: 106.8322,
-    destinationLatitude: -6.3601,
-    destinationLongitude: 106.8257,
-    availableSeats: 3,
-    totalSeats: 4,
-    price: 7000,
-  ),
-  RideSchedule(
-    id: 3,
-    rideOfferId: 3,
-    rideOffer: dummyRideOffers[2],
-    date: DateTime.now().add(const Duration(days: 1)),
-    departureTime: '16:30',
-    origin: 'Perpusat UI',
-    destination: 'Kutek',
-    originLatitude: -6.3647,
-    originLongitude: 106.8304,
-    destinationLatitude: -6.3579,
-    destinationLongitude: 106.8195,
-    availableSeats: 1,
-    totalSeats: 1,
-    price: 0,
-  ),
-];
-
-/// Data dummy permintaan tebengan penumpang.
-final List<RideRequest> dummyRideRequests = [
-  RideRequest(
-    id: 1,
-    passengerId: 201,
-    passengerUsername: 'nadia_fmipa',
-    date: DateTime.now(),
-    requestedTime: '08:00',
-    origin: 'Stasiun UI',
-    destination: 'Fakultas Matematika dan Ilmu Pengetahuan Alam',
-    status: 'searching',
-    createdAt: DateTime.now().subtract(const Duration(hours: 1)),
-  ),
-];
-
-/// Data dummy booking tebengan.
-final List<RideBooking> dummyRideBookings = [
-  RideBooking(
-    id: 1,
-    rideScheduleId: 2,
-    rideSchedule: dummyRideSchedules[1],
-    rideDate: DateTime.now(),
-    passengerId: 202,
-    passengerUsername: 'rizky_fh',
-    seats: 1,
-    status: 'confirmed',
-    bookedAt: DateTime.now().subtract(const Duration(hours: 2)),
-  ),
-];
-
-/// Data dummy percakapan & pesan chat tebengan.
-final List<RideConversation> dummyRideConversations = [
-  RideConversation(
-    id: 1,
-    rideScheduleId: 2,
-    rideSchedule: dummyRideSchedules[1],
-    passengerId: 202,
-    passengerUsername: 'rizky_fh',
-    createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-    updatedAt: DateTime.now().subtract(const Duration(minutes: 15)),
-    messages: [
-      RideChatMessage(
-        id: 1,
-        conversationId: 1,
-        senderId: 202,
-        senderUsername: 'rizky_fh',
-        isMe: true,
-        message: 'Halo kak, titik kumpul di pintu keluar Stasiun Pocin ya?',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 20)),
-        createdAtDisplay: '08:10',
-        isRead: true,
-      ),
-      RideChatMessage(
-        id: 2,
-        conversationId: 1,
-        senderId: 102,
-        senderUsername: 'balqis_r',
-        isMe: false,
-        message: 'Betul kak, saya tunggu di depan parkiran Pocin jam 08.30.',
-        createdAt: DateTime.now().subtract(const Duration(minutes: 15)),
-        createdAtDisplay: '08:15',
-        isRead: true,
-      ),
-    ],
-  ),
-];

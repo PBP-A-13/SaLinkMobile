@@ -40,7 +40,8 @@ class BorrowItem {
           ? json['max_duration_days']
           : int.tryParse(json['max_duration_days']?.toString() ?? '7') ?? 7,
       depositFee: json['deposit_fee']?.toString() ?? '0',
-      pickupLocation: json['pickup_location']?.toString() ?? 'Perpustakaan Pusat UI',
+      pickupLocation:
+          json['pickup_location']?.toString() ?? 'Perpustakaan Pusat UI',
       imageUrl: json['image_url']?.toString(),
       status: json['status']?.toString() ?? 'AVAILABLE',
       ownerUsername: json['owner']?.toString() ?? '',
@@ -114,7 +115,8 @@ class BorrowRequestItem {
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       imageUrl: json['image_url']?.toString(),
-      pickupLocation: json['pickup_location']?.toString() ?? 'Perpustakaan Pusat UI',
+      pickupLocation:
+          json['pickup_location']?.toString() ?? 'Perpustakaan Pusat UI',
       category: json['category']?.toString() ?? 'OTHER',
       status: json['status']?.toString() ?? 'AVAILABLE',
       ownerUsername: json['owner']?.toString() ?? '',
@@ -130,7 +132,8 @@ class ActiveBorrowSlot {
   final DateTime endDate;
   final DateTime? actualReturnDate;
   final String notes;
-  final String status; // PENDING, APPROVED, ONGOING, RETURNED, REJECTED, CANCELLED
+  final String
+  status; // PENDING, APPROVED, ONGOING, RETURNED, REJECTED, CANCELLED
 
   // Konfirmasi Serah-Terima Dua Arah (Two-Way Handover & Return)
   final bool ownerHandoverConfirmed;
@@ -165,16 +168,17 @@ class ActiveBorrowSlot {
     this.handoverStatusDisplay = '',
     this.returnStatusDisplay = '',
     this.canCancel = false,
-  }) : item = item ??
-            BorrowRequestItem(
-              id: id,
-              name: itemName ?? '',
-              pickupLocation: pickupLocation ?? '',
-              imageUrl: imageUrl,
-              category: 'OTHER',
-              status: 'AVAILABLE',
-              ownerUsername: '',
-            );
+  }) : item =
+           item ??
+           BorrowRequestItem(
+             id: id,
+             name: itemName ?? '',
+             pickupLocation: pickupLocation ?? '',
+             imageUrl: imageUrl,
+             category: 'OTHER',
+             status: 'AVAILABLE',
+             ownerUsername: '',
+           );
 
   // Backward compatibility getters
   String get itemName => item.name;
@@ -184,10 +188,16 @@ class ActiveBorrowSlot {
   factory ActiveBorrowSlot.fromJson(Map<String, dynamic> json) {
     return ActiveBorrowSlot(
       id: json['id']?.toString() ?? '',
-      item: BorrowRequestItem.fromJson(json['item'] as Map<String, dynamic>? ?? {}),
+      item: BorrowRequestItem.fromJson(
+        json['item'] as Map<String, dynamic>? ?? {},
+      ),
       borrowerUsername: json['borrower']?.toString() ?? '',
-      startDate: DateTime.tryParse(json['start_date']?.toString() ?? '') ?? DateTime.now(),
-      endDate: DateTime.tryParse(json['end_date']?.toString() ?? '') ?? DateTime.now(),
+      startDate:
+          DateTime.tryParse(json['start_date']?.toString() ?? '') ??
+          DateTime.now(),
+      endDate:
+          DateTime.tryParse(json['end_date']?.toString() ?? '') ??
+          DateTime.now(),
       actualReturnDate: json['actual_return_date'] != null
           ? DateTime.tryParse(json['actual_return_date'].toString())
           : null,
