@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/borrow_item.dart';
+import 'package:salink_mobile/screens/saling_pinjam/pinjam_utils.dart';
 import 'package:salink_mobile/services/saling_pinjam_service.dart';
+import 'package:salink_mobile/theme/salink_colors.dart';
 
+/// Form "Pinjamkan Barang Anda" (dan "Edit Barang"), disamakan dengan tambah_barang.html di web.
+/// Pop dengan nilai `true` kalau berhasil disimpan.
 class SalingPinjamFormPage extends StatefulWidget {
   final BorrowItem? itemToEdit;
 
@@ -12,424 +16,352 @@ class SalingPinjamFormPage extends StatefulWidget {
 }
 
 class _SalingPinjamFormPageState extends State<SalingPinjamFormPage> {
-  static const darkBrown = Color(0xFF4D2A00);
-  static const primaryRust = Color(0xFFCC6F00);
-  static const marigoldYellow = Color(0xFFF2A900);
-  static const butterBg = Color(0xFFF9E6A8);
-  static const creamInput = Color(0xFFFFF6DC);
-
   final _formKey = GlobalKey<FormState>();
-  final SalingPinjamService _apiService = SalingPinjamService();
+  final SalingPinjamService _service = SalingPinjamService();
 
-  late final TextEditingController _nameController;
-  late final TextEditingController _descriptionController;
-  late final TextEditingController _depositController;
-  late final TextEditingController _maxDaysController;
-  late final TextEditingController _pickupLocationController;
-  late final TextEditingController _imageUrlController;
+  late final TextEditingController _name;
+  late final TextEditingController _location;
+  late final TextEditingController _maxDays;
+  late final TextEditingController _deposit;
+  late final TextEditingController _imageUrl;
+  late final TextEditingController _description;
 
   String _category = 'OTHER';
   String _condition = 'GOOD';
-  bool _isLoading = false;
+  bool _saving = false;
+  String? _formError;
+  Map<String, String> _serverErrors = {};
 
-  final List<Map<String, String>> _categoryOptions = [
-    {'value': 'ACADEMIC', 'label': 'Akademik & Formal (Jas Almamater, Toga, Kemeja)'},
-    {'value': 'TRAVEL', 'label': 'Travel & Koper (Koper, Carrier, Tas Gunung)'},
-    {'value': 'ELECTRONICS', 'label': 'Elektronik & Aksesori (Kalkulator, Adapter)'},
-    {'value': 'TOOLS', 'label': 'Peralatan & Hobi (Perkakas Kos, Olahraga, Musik)'},
-    {'value': 'OTHER', 'label': 'Lain-lain'},
-  ];
-
-  final List<Map<String, String>> _conditionOptions = [
-    {'value': 'LIKE_NEW', 'label': 'Sangat Baik (Mulus)'},
-    {'value': 'GOOD', 'label': 'Baik / Layak Pakai'},
-    {'value': 'FAIR', 'label': 'Ada Minus (Tetap Berfungsi)'},
-  ];
-
-  final List<String> _locationSuggestions = [
-    'Perpustakaan Pusat UI',
-    'Kantin Pacil UI (Fasilkom)',
-    'Gedung Lama Fasilkom UI',
-    'Kutek UI (Kukusan Teknik)',
-    'Kukel UI (Kukusan Kelurahan)',
-    'Kosan Barel Margonda',
-    'Stasiun Pondok Cina',
-    'Stasiun Universitas Indonesia',
-    'Balairung UI',
-  ];
+  bool get _isEdit => widget.itemToEdit != null;
 
   @override
   void initState() {
     super.initState();
     final item = widget.itemToEdit;
-    _nameController = TextEditingController(text: item?.name ?? '');
-    _descriptionController = TextEditingController(text: item?.description ?? '');
-    _depositController = TextEditingController(text: item?.depositFee ?? '0');
-    _maxDaysController = TextEditingController(text: item?.maxDurationDays.toString() ?? '7');
-    _pickupLocationController = TextEditingController(
-      text: item?.pickupLocation ?? 'Perpustakaan Pusat UI',
+    _name = TextEditingController(text: item?.name ?? '');
+    _location = TextEditingController(text: item?.pickupLocation ?? 'Perpustakaan Pusat UI');
+    _maxDays = TextEditingController(text: '${item?.maxDurationDays ?? 7}');
+    _deposit = TextEditingController(
+      text: item == null ? '0' : '${int.tryParse(item.depositFee.split('.').first) ?? 0}',
     );
-    _imageUrlController = TextEditingController(text: item?.imageUrl ?? '');
-
-    if (item != null) {
-      _category = item.category;
-      _condition = item.condition;
-    }
+    _imageUrl = TextEditingController(text: item?.imageUrl ?? '');
+    _description = TextEditingController(text: item?.description ?? '');
+    _category = item?.category ?? 'OTHER';
+    _condition = item?.condition ?? 'GOOD';
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _descriptionController.dispose();
-    _depositController.dispose();
-    _maxDaysController.dispose();
-    _pickupLocationController.dispose();
-    _imageUrlController.dispose();
+    _name.dispose();
+    _location.dispose();
+    _maxDays.dispose();
+    _deposit.dispose();
+    _imageUrl.dispose();
+    _description.dispose();
     super.dispose();
   }
 
-  Future<void> _submitForm() async {
+  Future<void> _save() async {
+    setState(() {
+      _formError = null;
+      _serverErrors = {};
+    });
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() => _saving = true);
 
-    final payload = {
-      'name': _nameController.text.trim(),
-      'description': _descriptionController.text.trim(),
+    final payload = <String, dynamic>{
+      'name': _name.text.trim(),
       'category': _category,
       'condition': _condition,
-      'max_duration_days': int.tryParse(_maxDaysController.text.trim()) ?? 7,
-      'deposit_fee': int.tryParse(_depositController.text.trim()) ?? 0,
-      'pickup_location': _pickupLocationController.text.trim(),
-      'image_url': _imageUrlController.text.trim(),
+      'pickup_location': _location.text.trim(),
+      'max_duration_days': int.parse(_maxDays.text.trim()),
+      'deposit_fee': int.parse(_deposit.text.trim().isEmpty ? '0' : _deposit.text.trim()),
+      'image_url': _imageUrl.text.trim(),
+      'description': _description.text.trim(),
     };
 
-    final isEdit = widget.itemToEdit != null;
-    final res = isEdit
-        ? await _apiService.updateItem(widget.itemToEdit!.id, payload)
-        : await _apiService.createItem(payload);
+    final res = _isEdit
+        ? await _service.updateItem(widget.itemToEdit!.id, payload)
+        : await _service.createItem(payload);
 
     if (!mounted) return;
-    setState(() => _isLoading = false);
 
     if (res['success'] == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isEdit
-                ? 'Barang "${_nameController.text}" berhasil diperbarui!'
-                : 'Barang "${_nameController.text}" berhasil didaftarkan untuk dipinjamkan!',
-          ),
-          backgroundColor: const Color(0xFF2F5A12),
-        ),
+      showPinjamSnack(
+        context,
+        res['message']?.toString() ??
+            (_isEdit ? 'Perubahan barang disimpan.' : 'Barang berhasil didaftarkan untuk dipinjamkan!'),
       );
       Navigator.pop(context, true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(res['message'] ?? 'Terjadi kesalahan saat menyimpan barang.'),
-          backgroundColor: Colors.red[800],
-        ),
-      );
+      return;
     }
+
+    final errors = <String, String>{};
+    final raw = res['errors'];
+    if (raw is Map) {
+      raw.forEach((key, value) {
+        errors[key.toString()] = value is List && value.isNotEmpty ? value.first.toString() : value.toString();
+      });
+    }
+    setState(() {
+      _saving = false;
+      _serverErrors = errors;
+      _formError = res['message']?.toString();
+    });
   }
+
+  InputDecoration _decoration(String hint, {String? field, String? prefix}) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(fontSize: 13, color: SaLinkColors.brown.withValues(alpha: 0.4)),
+      prefixText: prefix,
+      prefixStyle: anton(14),
+      errorText: field == null ? null : _serverErrors[field],
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE6D9B5)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE6D9B5)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: SaLinkColors.orange, width: 1.6),
+      ),
+    );
+  }
+
+  Widget _label(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 6, top: 14),
+        child: Text(text, style: anton(13)),
+      );
+
+  Widget _dropdown(
+    String value,
+    List<Map<String, String>> options,
+    ValueChanged<String> onChanged,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE6D9B5)),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          isExpanded: true,
+          value: value,
+          dropdownColor: SaLinkColors.creamLight,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: SaLinkColors.brown),
+          items: options
+              .map((o) => DropdownMenuItem(
+                    value: o['value'],
+                    child: Text(o['label']!, overflow: TextOverflow.ellipsis),
+                  ))
+              .toList(),
+          onChanged: (v) {
+            if (v != null) onChanged(v);
+          },
+        ),
+      ),
+    );
+  }
+
+  String? _required(String? v) => (v == null || v.trim().isEmpty) ? 'Bagian ini wajib diisi.' : null;
 
   @override
   Widget build(BuildContext context) {
-    final isEdit = widget.itemToEdit != null;
+    final previewUrl = _imageUrl.text.trim();
 
     return Scaffold(
-      backgroundColor: butterBg,
+      backgroundColor: SaLinkColors.cream,
       appBar: AppBar(
-        backgroundColor: darkBrown,
-        foregroundColor: marigoldYellow,
-        elevation: 0,
-        title: Text(
-          isEdit ? 'EDIT BARANG PINJAMAN' : 'PINJAMKAN BARANG',
-          style: const TextStyle(
-            fontFamily: 'Anton',
-            fontSize: 20,
-            letterSpacing: 1.2,
-          ),
-        ),
+        backgroundColor: SaLinkColors.brown,
+        foregroundColor: SaLinkColors.yellow,
+        title: Text('SaLink - Pinjam', style: anton(22, color: SaLinkColors.yellow, spacing: 1.2)),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Info Card
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: creamInput,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: darkBrown, width: 2),
-                ),
-                child: Row(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: () => Navigator.pop(context, false),
+              child: Text('← Kembali ke jadwal pinjam',
+                  style: anton(12, color: SaLinkColors.orange)),
+            ),
+            const SizedBox(height: 10),
+            Text(_isEdit ? 'Edit Barang' : 'Pinjamkan Barang Anda', style: anton(30, spacing: 0.5)),
+            const SizedBox(height: 4),
+            Text(
+              _isEdit
+                  ? 'Perubahan langsung terlihat di daftar Barang.'
+                  : 'Setelah disimpan, barang kamu langsung muncul di daftar Barang dan bisa diajukan untuk dipinjam.',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: SaLinkColors.brown.withValues(alpha: 0.7),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: SaLinkColors.creamLight,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline, color: primaryRust, size: 24),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        isEdit
-                            ? 'Ubah informasi barang pinjaman milikmu.'
-                            : 'Daftarkan alat perkuliahan, toga, jas lab, atau perlengkapan kosanmu untuk dipinjam sesama mahasiswa UI.',
-                        style: const TextStyle(fontSize: 12, color: darkBrown, height: 1.3),
+                    Center(
+                      child: SizedBox(
+                        width: 150,
+                        height: 150,
+                        child: previewUrl.isEmpty
+                            ? Container(
+                                decoration: BoxDecoration(
+                                  color: SaLinkColors.brown,
+                                  borderRadius: BorderRadius.circular(32),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  'Foto akan\ntampil di sini',
+                                  textAlign: TextAlign.center,
+                                  style: anton(12, color: SaLinkColors.cream),
+                                ),
+                              )
+                            : PinjamImage(url: previewUrl, radius: 32, iconSize: 40),
                       ),
+                    ),
+                    _label('Link foto barang'),
+                    TextFormField(
+                      controller: _imageUrl,
+                      keyboardType: TextInputType.url,
+                      decoration: _decoration('https://i.imgur.com/contoh.jpg', field: 'image_url'),
+                      onChanged: (_) => setState(() {}),
+                      validator: (v) {
+                        final t = v?.trim() ?? '';
+                        if (t.isEmpty) return null;
+                        final ok = t.startsWith('http://') || t.startsWith('https://');
+                        return ok ? null : 'Link tidak valid. Pastikan diawali https://';
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Link gambar JPG atau PNG. Boleh dikosongkan.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: SaLinkColors.brown.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    _label('Nama barang'),
+                    TextFormField(
+                      controller: _name,
+                      decoration: _decoration('Jas Lab Kimia Ukuran L', field: 'name'),
+                      validator: _required,
+                    ),
+                    _label('Kategori'),
+                    _dropdown(_category, kCategoryOptions, (v) => setState(() => _category = v)),
+                    _label('Kondisi'),
+                    _dropdown(_condition, kConditionOptions, (v) => setState(() => _condition = v)),
+                    _label('Lokasi pengambilan'),
+                    TextFormField(
+                      controller: _location,
+                      decoration: _decoration('Perpustakaan Pusat UI', field: 'pickup_location'),
+                      validator: _required,
+                    ),
+                    _label('Maksimal lama pinjam (hari)'),
+                    TextFormField(
+                      controller: _maxDays,
+                      keyboardType: TextInputType.number,
+                      decoration: _decoration('7', field: 'max_duration_days'),
+                      validator: (v) {
+                        final n = int.tryParse(v?.trim() ?? '');
+                        if (n == null) return 'Isi dengan angka.';
+                        if (n < 1) return 'Minimal 1 hari.';
+                        return null;
+                      },
+                    ),
+                    _label('Uang jaminan'),
+                    TextFormField(
+                      controller: _deposit,
+                      keyboardType: TextInputType.number,
+                      decoration: _decoration('0', field: 'deposit_fee', prefix: 'Rp '),
+                      validator: (v) {
+                        final t = v?.trim() ?? '';
+                        if (t.isEmpty) return null;
+                        final n = int.tryParse(t);
+                        if (n == null) return 'Isi dengan angka.';
+                        if (n < 0) return 'Uang jaminan tidak boleh minus.';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Isi 0 kalau tanpa jaminan.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: SaLinkColors.brown.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    _label('Deskripsi'),
+                    TextFormField(
+                      controller: _description,
+                      maxLines: 5,
+                      decoration: _decoration(
+                        'Kelengkapan, kondisi detail, dan aturan pakainya',
+                        field: 'description',
+                      ),
+                      validator: _required,
+                    ),
+                    if (_formError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        _formError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFB3261E),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    const Divider(color: Color(0xFFE6D9B5)),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        PinjamButton(
+                          label: 'Batal',
+                          outlined: true,
+                          onPressed: _saving ? null : () => Navigator.pop(context, false),
+                        ),
+                        const SizedBox(width: 10),
+                        PinjamButton(
+                          label: _saving
+                              ? 'Menyimpan...'
+                              : (_isEdit ? 'Simpan Perubahan' : 'Pinjamkan Barang'),
+                          onPressed: _saving ? null : _save,
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 18),
-
-              // Nama Barang
-              _buildLabel('NAMA BARANG'),
-              TextFormField(
-                controller: _nameController,
-                decoration: _inputDecoration('Contoh: Jas Lab Kimia Ukuran L / Kalkulator fx-991EX'),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Nama barang wajib diisi.';
-                  if (val.trim().length > 200) return 'Maksimal 200 karakter.';
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Kategori
-              _buildLabel('KATEGORI'),
-              DropdownButtonFormField<String>(
-                value: _category,
-                decoration: _inputDecoration(''),
-                dropdownColor: creamInput,
-                isExpanded: true,
-                items: _categoryOptions.map((c) {
-                  return DropdownMenuItem<String>(
-                    value: c['value'],
-                    child: Text(c['label']!, style: const TextStyle(fontSize: 13, color: darkBrown)),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) setState(() => _category = val);
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Kondisi
-              _buildLabel('KONDISI BARANG'),
-              DropdownButtonFormField<String>(
-                value: _condition,
-                decoration: _inputDecoration(''),
-                dropdownColor: creamInput,
-                items: _conditionOptions.map((c) {
-                  return DropdownMenuItem<String>(
-                    value: c['value'],
-                    child: Text(c['label']!, style: const TextStyle(fontSize: 13, color: darkBrown)),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) setState(() => _condition = val);
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Durasi Maksimal & Jaminan
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel('BATAS PINJAM (HARI)'),
-                        TextFormField(
-                          controller: _maxDaysController,
-                          keyboardType: TextInputType.number,
-                          decoration: _inputDecoration('Misal: 7'),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) return 'Wajib diisi';
-                            final numVal = int.tryParse(val.trim());
-                            if (numVal == null || numVal < 1) return 'Min 1 hari';
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildLabel('UANG JAMINAN (RP)'),
-                        TextFormField(
-                          controller: _depositController,
-                          keyboardType: TextInputType.number,
-                          decoration: _inputDecoration('0 jika gratis'),
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) return 'Wajib diisi';
-                            final numVal = int.tryParse(val.trim());
-                            if (numVal == null || numVal < 0) return 'Tidak valid';
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 16),
-
-              // Deskripsi
-              _buildLabel('DESKRIPSI LENGKAP & KETENTUAN'),
-              TextFormField(
-                controller: _descriptionController,
-                maxLines: 4,
-                decoration: _inputDecoration('Jelaskan kelengkapan, cara pemakaian, dan aturan khusus saat mengembalikan...'),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Deskripsi wajib diisi.';
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 16),
-
-              // Titik Serah-Terima (Pickup Location)
-              _buildLabel('TITIK TEMU SERAH-TERIMA (KAMPUS UI)'),
-              TextFormField(
-                controller: _pickupLocationController,
-                decoration: _inputDecoration('Contoh: Kantin Pacil / Perpusat UI'),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Titik temu wajib diisi.';
-                  return null;
-                },
-              ),
-              const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: _locationSuggestions.map((loc) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ActionChip(
-                        backgroundColor: creamInput,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          side: const BorderSide(color: darkBrown, width: 1),
-                        ),
-                        label: Text(
-                          loc,
-                          style: const TextStyle(fontSize: 10, color: darkBrown, fontWeight: FontWeight.bold),
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _pickupLocationController.text = loc;
-                          });
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-
-              const SizedBox(height: 16),
-
-              // Link Foto Barang
-              _buildLabel('URL FOTO BARANG (OPSIONAL)'),
-              TextFormField(
-                controller: _imageUrlController,
-                keyboardType: TextInputType.url,
-                decoration: _inputDecoration('https://images.unsplash.com/...'),
-                validator: (val) {
-                  if (val != null && val.trim().isNotEmpty) {
-                    if (!val.trim().startsWith('http://') && !val.trim().startsWith('https://')) {
-                      return 'URL harus diawali http:// atau https://';
-                    }
-                  }
-                  return null;
-                },
-              ),
-
-              const SizedBox(height: 28),
-
-              // Tombol Simpan
-              SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryRust,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      side: const BorderSide(color: darkBrown, width: 2),
-                    ),
-                  ),
-                  onPressed: _isLoading ? null : _submitForm,
-                  child: _isLoading
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                        )
-                      : Text(
-                          isEdit ? 'SIMPAN PERUBAHAN' : 'PINJAMKAN BARANG SEKARANG',
-                          style: const TextStyle(
-                            fontFamily: 'Anton',
-                            fontSize: 16,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
+            ),
+          ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildLabel(String label) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontFamily: 'Anton',
-          fontSize: 12,
-          color: darkBrown,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: TextStyle(fontSize: 12, color: darkBrown.withValues(alpha: 0.5)),
-      filled: true,
-      fillColor: creamInput,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: darkBrown, width: 2),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: darkBrown, width: 2),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: primaryRust, width: 2.5),
       ),
     );
   }
