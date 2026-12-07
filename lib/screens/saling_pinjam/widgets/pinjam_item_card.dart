@@ -1,186 +1,122 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/borrow_item.dart';
-import 'package:salink_mobile/screens/saling_beli/saling_beli_theme.dart';
+import 'package:salink_mobile/screens/saling_pinjam/pinjam_utils.dart';
+import 'package:salink_mobile/theme/salink_colors.dart';
 
+/// Kartu barang di grid "Barang": foto di atas, panel krem berisi nama, lokasi, dan status.
+/// Kalau [onEdit] / [onDelete] diisi, muncul tombol Edit & Hapus (dipakai di "Barang Saya").
 class PinjamItemCard extends StatelessWidget {
   final BorrowItem item;
   final VoidCallback? onTap;
+  final VoidCallback? onEdit;
+  final VoidCallback? onDelete;
+  final bool showLocation;
 
   const PinjamItemCard({
     super.key,
     required this.item,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
+    this.showLocation = true,
   });
-
-  static const darkBrown = Color(0xFF4D2A00);
-  static const primaryRust = Color(0xFFCC6F00);
-  static const marigoldYellow = Color(0xFFF2A900);
-  static const creamColor = Color(0xFFFFF6DC);
 
   @override
   Widget build(BuildContext context) {
-    final num depositNum = num.tryParse(item.depositFee) ?? 0;
+    final hasActions = onEdit != null || onDelete != null;
 
     return Container(
       decoration: BoxDecoration(
-        color: marigoldYellow,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x224D2A00),
-            blurRadius: 8,
-            offset: Offset(0, 4),
-          ),
-        ],
+        color: SaLinkColors.yellow,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [BoxShadow(color: SaLinkColors.orange, offset: Offset(0, 3))],
       ),
-      padding: const EdgeInsets.all(6),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Gambar Barang
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: AspectRatio(
-                aspectRatio: 1 / 0.85,
-                child: Container(
-                  color: const Color(0xFFEEEEEE),
-                  child: item.imageUrl != null && item.imageUrl!.isNotEmpty
-                      ? Image.network(
-                          item.imageUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (ctx, err, stack) => _buildPlaceholder(),
-                        )
-                      : _buildPlaceholder(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-
-            // Card Body (Krem)
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: creamColor,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name.toUpperCase(),
-                          style: const TextStyle(
-                            fontFamily: 'Anton',
-                            fontSize: 13,
-                            color: darkBrown,
-                            height: 1.15,
+      padding: const EdgeInsets.all(5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: PinjamImage(url: item.imageUrl, radius: 18, iconSize: 38),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                      decoration: BoxDecoration(
+                        color: SaLinkColors.creamLight,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            item.name.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: anton(13),
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            const Icon(Icons.location_on_outlined, size: 12, color: primaryRust),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                item.pickupLocation,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: Color(0xFF8C5A1F),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                          if (showLocation) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              item.pickupLocation,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: SaLinkColors.orange,
                               ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: darkBrown,
-                            borderRadius: BorderRadius.circular(999),
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: StatusPill.item(item.status),
                           ),
-                          child: Text(
-                            depositNum > 0
-                                ? 'JAMINAN ${formatRupiah(depositNum)}'
-                                : 'TANPA JAMINAN',
-                            style: const TextStyle(
-                              fontFamily: 'Anton',
-                              fontSize: 9,
-                              color: Colors.white,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // Tombol Detail Pinjam
-                    SizedBox(
-                      width: double.infinity,
-                      height: 30,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryRust,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                        ),
-                        onPressed: onTap,
-                        child: const Text(
-                          'PINJAM',
-                          style: TextStyle(
-                            fontFamily: 'Anton',
-                            fontSize: 11,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
+          ),
+          if (hasActions) ...[
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                if (onEdit != null)
+                  Expanded(child: _miniButton('Edit', SaLinkColors.brown, onEdit!)),
+                if (onEdit != null && onDelete != null) const SizedBox(width: 5),
+                if (onDelete != null)
+                  Expanded(child: _miniButton('Hapus', const Color(0xFFB3261E), onDelete!)),
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildPlaceholder() {
-    return Container(
-      color: const Color(0xFFF9E6A8),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.handyman_outlined, color: Color(0xFFCC6F00), size: 26),
-            SizedBox(height: 2),
-            Text(
-              'SALINK PINJAM',
-              style: TextStyle(
-                fontFamily: 'Anton',
-                fontSize: 9,
-                color: Color(0xFF4D2A00),
-                letterSpacing: 0.5,
-              ),
-            ),
-          ],
+  Widget _miniButton(String label, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        decoration: BoxDecoration(
+          color: SaLinkColors.creamLight,
+          borderRadius: BorderRadius.circular(12),
         ),
+        child: Text(label, textAlign: TextAlign.center, style: anton(11, color: color)),
       ),
     );
   }

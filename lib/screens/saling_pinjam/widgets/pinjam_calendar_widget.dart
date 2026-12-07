@@ -1,194 +1,181 @@
 import 'package:flutter/material.dart';
+import 'package:salink_mobile/models/borrow_item.dart';
+import 'package:salink_mobile/screens/saling_pinjam/pinjam_utils.dart';
+import 'package:salink_mobile/theme/salink_colors.dart';
 
+/// Kalender "Jadwal Pinjam" (minggu mulai Minggu, sama dengan web).
+/// Hari di luar bulan tampil redup, hari lewat tidak bisa dipilih,
+/// dan pinjaman aktif user dilabeli di tanggalnya.
 class PinjamCalendarWidget extends StatelessWidget {
+  final DateTime month; // tanggal 1 bulan yang ditampilkan
   final DateTime selectedDate;
+  final List<ActiveBorrowSlot> bookings;
   final ValueChanged<DateTime> onDateSelected;
+  final VoidCallback? onPrevMonth; // null = tombol nonaktif
+  final VoidCallback onNextMonth;
 
   const PinjamCalendarWidget({
     super.key,
+    required this.month,
     required this.selectedDate,
     required this.onDateSelected,
+    required this.onNextMonth,
+    this.onPrevMonth,
+    this.bookings = const [],
   });
 
-  static const darkBrown = Color(0xFF4D2A00);
-  static const primaryRust = Color(0xFFCC6F00);
-  static const accentYellow = Color(0xFFF2A900);
-  static const creamCell = Color(0xFFFFF6DC);
+  static const List<String> _days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
-  static const List<String> _days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
-
-  static const List<String> _months = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
+  Widget _navButton(IconData icon, VoidCallback? onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Opacity(
+        opacity: onTap == null ? 0.35 : 1,
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: SaLinkColors.creamLight,
+            shape: BoxShape.circle,
+            boxShadow: onTap == null
+                ? null
+                : const [BoxShadow(color: SaLinkColors.brown, offset: Offset(0, 2))],
+          ),
+          child: Icon(icon, size: 18, color: SaLinkColors.brown),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final year = selectedDate.year;
-    final month = selectedDate.month;
+    final today = dateOnly(DateTime.now());
+    final selected = dateOnly(selectedDate);
 
-    final firstDayOfMonth = DateTime(year, month, 1);
-    final daysInMonth = DateTime(year, month + 1, 0).day;
-    final startingWeekday = firstDayOfMonth.weekday % 7; // Sunday = 0
+    // Susun minggu: mulai dari hari Minggu sebelum/pada tanggal 1
+    final first = DateTime(month.year, month.month, 1);
+    final leading = first.weekday % 7; // Minggu = 0
+    final gridStart = first.subtract(Duration(days: leading));
+    final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+    final weekCount = ((leading + daysInMonth) / 7).ceil();
 
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF7D9),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: darkBrown, width: 2),
-        boxShadow: const [
-          BoxShadow(
-            color: darkBrown,
-            offset: Offset(4, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Navigasi Bulan
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: creamCell,
-                  side: const BorderSide(color: darkBrown, width: 1.5),
-                  shape: const CircleBorder(),
-                ),
-                icon: const Icon(Icons.chevron_left, color: darkBrown),
-                onPressed: () {
-                  final prev = DateTime(year, month - 1, 1);
-                  onDateSelected(prev);
-                },
-              ),
-              Expanded(
-                child: Text(
-                  '${_months[month - 1].toUpperCase()} $year',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Anton',
-                    fontSize: 16,
-                    color: darkBrown,
-                    letterSpacing: 0.5,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: creamCell,
-                  side: const BorderSide(color: darkBrown, width: 1.5),
-                  shape: const CircleBorder(),
-                ),
-                icon: const Icon(Icons.chevron_right, color: darkBrown),
-                onPressed: () {
-                  final next = DateTime(year, month + 1, 1);
-                  onDateSelected(next);
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Nama-nama Hari
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: _days
-                .map((d) => SizedBox(
-                      width: 36,
-                      child: Text(
-                        d,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontFamily: 'Anton',
-                          fontSize: 12,
-                          color: primaryRust,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ))
-                .toList(),
-          ),
-          const SizedBox(height: 8),
-
-          // Grid Tanggal
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: 35, // 5 minggu
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 7,
-              crossAxisSpacing: 6,
-              mainAxisSpacing: 6,
-              childAspectRatio: 1,
-            ),
-            itemBuilder: (context, index) {
-              final dayNumber = index - startingWeekday + 1;
-              if (dayNumber < 1 || dayNumber > daysInMonth) {
-                return Container(
-                  decoration: BoxDecoration(
-                    color: creamCell.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                );
-              }
-
-              final cellDate = DateTime(year, month, dayNumber);
-              final isPast = cellDate.isBefore(today);
-              final isSelected = cellDate.year == selectedDate.year &&
-                  cellDate.month == selectedDate.month &&
-                  cellDate.day == selectedDate.day;
-              final isToday = cellDate.year == today.year &&
-                  cellDate.month == today.month &&
-                  cellDate.day == today.day;
-
-              return InkWell(
-                onTap: isPast ? null : () => onDateSelected(cellDate),
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? accentYellow
-                        : (isPast ? creamCell.withValues(alpha: 0.4) : creamCell),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: isToday
-                          ? primaryRust
-                          : (isSelected ? darkBrown : Colors.transparent),
-                      width: isToday || isSelected ? 2 : 1,
-                    ),
-                    boxShadow: isSelected
-                        ? const [
-                            BoxShadow(
-                              color: darkBrown,
-                              offset: Offset(2, 2),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Center(
-                    child: Text(
-                      '$dayNumber',
-                      style: TextStyle(
-                        fontFamily: 'Anton',
-                        fontSize: 13,
-                        color: isPast
-                            ? const Color(0xFF8C5A1F).withValues(alpha: 0.5)
-                            : darkBrown,
-                      ),
-                    ),
-                  ),
+    final rows = <Widget>[];
+    for (var w = 0; w < weekCount; w++) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 5),
+          child: Row(
+            children: List.generate(7, (d) {
+              final day = gridStart.add(Duration(days: w * 7 + d));
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: d == 6 ? 0 : 5),
+                  child: _cell(day, today, selected),
                 ),
               );
-            },
+            }),
           ),
-        ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _navButton(Icons.chevron_left, onPrevMonth),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                'Jadwal Pinjam · ${kBulan[month.month - 1]} ${month.year}',
+                textAlign: TextAlign.center,
+                style: anton(16),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 12),
+            _navButton(Icons.chevron_right, onNextMonth),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: _days
+              .map((d) => Expanded(
+                    child: Text(
+                      d.substring(0, 3),
+                      textAlign: TextAlign.center,
+                      style: anton(10, color: SaLinkColors.orange),
+                    ),
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: 6),
+        ...rows,
+      ],
+    );
+  }
+
+  Widget _cell(DateTime day, DateTime today, DateTime selected) {
+    final inMonth = day.month == month.month;
+    final isPast = day.isBefore(today);
+    final isToday = day == today;
+    final isSelected = day == selected;
+    final dayBookings = bookings.where((b) {
+      final s = dateOnly(b.startDate);
+      final e = dateOnly(b.endDate);
+      return !day.isBefore(s) && !day.isAfter(e);
+    }).toList();
+
+    final bool disabled = isPast || !inMonth;
+    final Color bg = isSelected
+        ? SaLinkColors.yellow
+        : (inMonth && !isPast
+            ? SaLinkColors.creamLight
+            : SaLinkColors.creamLight.withValues(alpha: 0.55));
+    final Color numColor = inMonth && !isPast
+        ? SaLinkColors.brown
+        : SaLinkColors.brown.withValues(alpha: 0.35);
+
+    return GestureDetector(
+      onTap: disabled ? null : () => onDateSelected(day),
+      child: AspectRatio(
+        aspectRatio: 0.92,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(5, 4, 3, 3),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+            border: isToday ? Border.all(color: SaLinkColors.orange, width: 1.6) : null,
+            boxShadow: isSelected
+                ? const [BoxShadow(color: SaLinkColors.brown, offset: Offset(0, 3))]
+                : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${day.day}', style: anton(11, color: numColor)),
+              const Spacer(),
+              if (dayBookings.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: SaLinkColors.brown,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(
+                    dayBookings.first.item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 7, color: Colors.white, height: 1.1),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
