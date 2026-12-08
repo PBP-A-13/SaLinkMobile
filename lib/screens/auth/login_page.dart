@@ -1,9 +1,9 @@
-
 import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../theme/salink_colors.dart';
 import '../menu.dart';
 import 'register_page.dart';
+import 'package:salink_mobile/widgets/left_drawer.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -153,6 +153,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SaLinkColors.cream,
+      drawer: const LeftDrawer(),
       appBar: AppBar(
         backgroundColor: SaLinkColors.brown,
         foregroundColor: SaLinkColors.yellow,
