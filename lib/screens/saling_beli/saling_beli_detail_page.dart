@@ -295,6 +295,17 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                         ),
                       ),
                       onPressed: () {
+                        if (_currentUserId == null) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Silakan login terlebih dahulu untuk menghubungi penjual.',
+                              ),
+                              backgroundColor: Color(0xFF9C2F21),
+                            ),
+                          );
+                          return;
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text('Fitur chat/nego dibuka untuk "${_item.title}"'),
