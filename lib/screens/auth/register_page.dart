@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../theme/salink_colors.dart';
 import 'login_page.dart';
+import 'package:salink_mobile/widgets/left_drawer.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -193,19 +194,27 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SaLinkColors.cream,
+      drawer: const LeftDrawer(),
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: SaLinkColors.brown,
         foregroundColor: SaLinkColors.yellow,
         elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
+        leading: Builder(
+          builder: (context) {
+            return IconButton(
+              icon: const Icon(Icons.menu),
+              onPressed: () {
+                Scaffold.of(context).openDrawer();
+              },
+            );
+          },
         ),
         title: const Text(
           'SaLink',
           style: TextStyle(
             fontFamily: 'Anton',
-            fontSize: 27,
+            fontSize: 25,
             color: SaLinkColors.yellow,
           ),
         ),

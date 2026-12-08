@@ -74,7 +74,7 @@ class LeftDrawer extends StatelessWidget {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (context) => const MyHomePage(),
+          builder: (context) => LoginPage(),
         ),
         (route) => false,
       );
