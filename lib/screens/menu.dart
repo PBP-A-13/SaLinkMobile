@@ -3,18 +3,56 @@ import 'package:salink_mobile/theme/salink_colors.dart';
 import 'package:salink_mobile/widgets/left_drawer.dart';
 
 import 'package:salink_mobile/screens/saling_beli/saling_beli_page.dart';
+import 'package:salink_mobile/screens/saling_beli/saling_beli_detail_page.dart';
+import 'package:salink_mobile/screens/saling_beli/widgets/saling_beli_card.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_page.dart';
 import 'package:salink_mobile/screens/saling_bagi/saling_bagi_page.dart';
 import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_page.dart';
 
-class MyHomePage extends StatelessWidget {
+import 'package:salink_mobile/models/item_listing.dart';
+import 'package:salink_mobile/services/saling_beli_service.dart';
+
+class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
+
+  @override
+  State<MyHomePage> createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  final SalingBeliService _salingBeliService = SalingBeliService();
+
+  late Future<List<ItemListing>> _catalogFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _catalogFuture = _salingBeliService.fetchListings();
+  }
 
   void _navigateTo(BuildContext context, Widget page) {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (context) => page),
     );
+  }
+
+  Future<void> _openItemDetail(ItemListing item) async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SalingBeliDetailPage(
+          initialItem: item,
+        ),
+      ),
+    );
+
+    // Refresh katalog jika barang dihapus dari halaman detail.
+    if (result == true && mounted) {
+      setState(() {
+        _catalogFuture = _salingBeliService.fetchListings();
+      });
+    }
   }
 
   @override
@@ -110,6 +148,7 @@ class MyHomePage extends StatelessWidget {
                       ),
                     ],
                   ),
+
                   padding: EdgeInsets.fromLTRB(
                     horizontalPadding,
                     isMobile ? 32 : 44,
@@ -126,6 +165,10 @@ class MyHomePage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          // =================================
+                          // LAYANAN MAHASISWA
+                          // =================================
+
                           const Text(
                             'LAYANAN MAHASISWA',
                             style: TextStyle(
@@ -218,6 +261,169 @@ class MyHomePage extends StatelessWidget {
                               ),
                             ],
                           ),
+
+                          const SizedBox(height: 50),
+
+                          // =================================
+                          // KATALOG SALING BELI
+                          // =================================
+
+                          Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.center,
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'KATALOG SALING BELI',
+                                  style: TextStyle(
+                                    fontFamily: 'Anton',
+                                    fontSize: 26,
+                                    color: SaLinkColors.brown,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              ),
+
+                              TextButton(
+                                onPressed: () => _navigateTo(
+                                  context,
+                                  const SalingBeliPage(),
+                                ),
+                                child: const Text(
+                                  'LIHAT SEMUA →',
+                                  style: TextStyle(
+                                    fontFamily: 'Anton',
+                                    fontSize: 12,
+                                    color: SaLinkColors.orange,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 8),
+
+                          const Text(
+                            'Temukan barang preloved dan kebutuhan '
+                            'mahasiswa dari sesama warga UI.',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: SaLinkColors.orange,
+                              height: 1.5,
+                            ),
+                          ),
+
+                          const SizedBox(height: 20),
+
+                          // CATALOG DATA FROM API
+                          FutureBuilder<List<ItemListing>>(
+                            future: _catalogFuture,
+                            builder: (context, snapshot) {
+                              if (snapshot.connectionState ==
+                                  ConnectionState.waiting) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(30),
+                                    child: CircularProgressIndicator(
+                                      color: SaLinkColors.orange,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              if (snapshot.hasError) {
+                                return Center(
+                                  child: Column(
+                                    children: [
+                                      const Icon(
+                                        Icons.wifi_off,
+                                        size: 40,
+                                        color: SaLinkColors.orange,
+                                      ),
+                                      const SizedBox(height: 10),
+                                      const Text(
+                                        'Gagal memuat katalog barang.',
+                                        style: TextStyle(
+                                          color: SaLinkColors.brown,
+                                        ),
+                                      ),
+                                      TextButton(
+                                        onPressed: () {
+                                          setState(() {
+                                            _catalogFuture =
+                                                _salingBeliService
+                                                    .fetchListings();
+                                          });
+                                        },
+                                        child: const Text('Coba Lagi'),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }
+
+                              // Ambil maksimal 4 barang teratas.
+                              final items =
+                                  (snapshot.data ?? []).take(4).toList();
+
+                              if (items.isEmpty) {
+                                return const Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.all(20),
+                                    child: Text(
+                                      'Belum ada barang yang tersedia.',
+                                      style: TextStyle(
+                                        color: SaLinkColors.brown,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final catalogColumns = isMobile
+                                  ? 2
+                                  : (isTablet ? 3 : 4);
+
+                              final contentWidth =
+                                  (screenWidth -
+                                          horizontalPadding * 2)
+                                      .clamp(280.0, 1080.0);
+
+                              final itemWidth =
+                                  (contentWidth -
+                                      (catalogColumns - 1) * 12) /
+                                  catalogColumns;
+
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics:
+                                    const NeverScrollableScrollPhysics(),
+                                itemCount: items.length,
+
+                                gridDelegate:
+                                    SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: catalogColumns,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 16,
+                                  mainAxisExtent:
+                                      itemWidth * 0.88 + 135,
+                                ),
+
+                                itemBuilder: (context, index) {
+                                  final item = items[index];
+
+                                  return SalingBeliCard(
+                                    item: item,
+                                    onTap: () => _openItemDetail(item),
+                                    onChatTap: () =>
+                                        _openItemDetail(item),
+                                  );
+                                },
+                              );
+                            },
+                          ),
                         ],
                       ),
                     ),
@@ -232,7 +438,10 @@ class MyHomePage extends StatelessWidget {
   }
 }
 
+// =============================================
 // SERVICE CARD WIDGET
+// =============================================
+
 class _ServiceCard extends StatelessWidget {
   final String emoji;
   final String title;
