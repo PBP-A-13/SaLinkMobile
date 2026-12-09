@@ -11,6 +11,7 @@ import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_page.dart';
 
 import 'package:salink_mobile/models/item_listing.dart';
 import 'package:salink_mobile/services/saling_beli_service.dart';
+import 'package:salink_mobile/screens/panduan_cod.dart';
 
 class MyHomePage extends StatefulWidget {
   const MyHomePage({super.key});
@@ -423,6 +424,85 @@ class _MyHomePageState extends State<MyHomePage> {
                                 },
                               );
                             },
+                          ),
+
+                          // BANNER PANDUAN KEAMANAN COD
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 28, bottom: 24),
+                            padding: const EdgeInsets.all(24),
+                            decoration: BoxDecoration(
+                              color: SaLinkColors.brown,
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      '🤝',
+                                      style: TextStyle(fontSize: 30),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        'TRANSAKSI LANGSUNG ANTAR PENGGUNA',
+                                        style: TextStyle(
+                                          fontFamily: 'Anton',
+                                          fontSize: 24,
+                                          color: SaLinkColors.yellow,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                const Text(
+                                  'Atur pembayaran langsung dengan penjual dan bertemu di titik COD kampus. Periksa rekening tujuan, konfirmasi dana setelah benar-benar masuk, dan selesaikan transaksi setelah barang diterima.',
+                                  style: TextStyle(
+                                    color: SaLinkColors.creamLight,
+                                    fontSize: 15,
+                                    height: 1.6,
+                                  ),
+                                ),
+                                const SizedBox(height: 22),
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => const PanduanKeamananCodPage(),
+                                      ),
+                                    );
+                                  },
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: SaLinkColors.creamLight,
+                                    padding: EdgeInsets.zero,
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'Pelajari Selengkapnya',
+                                        style: TextStyle(
+                                          fontFamily: 'Anton',
+                                          fontSize: 16,
+                                          color: SaLinkColors.creamLight,
+                                        ),
+                                      ),
+                                      SizedBox(width: 8),
+                                      Icon(
+                                        Icons.arrow_forward,
+                                        color: SaLinkColors.creamLight,
+                                        size: 18,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
