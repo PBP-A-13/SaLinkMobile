@@ -33,6 +33,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   bool _userStatusReady = false;
   bool _isFavorite = false;
   int? _currentUserId;
+  String? _currentUsername;
 
   @override
   void initState() {
@@ -46,18 +47,21 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   Future<void> _checkCurrentUser() async {
     final token = await _authService.getToken();
     int? userId;
+    String? username;
     try {
       if (token != null && token.isNotEmpty) {
         final profile = await _authService.getProfile();
         userId = int.tryParse(
           (profile['id'] ?? profile['user_id'])?.toString() ?? '',
         );
+        username = profile['username']?.toString();
       }
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       _isLoggedIn = token != null && token.isNotEmpty;
       _currentUserId = userId;
+      _currentUsername = username;
       _userStatusReady = true;
     });
   }
@@ -73,7 +77,11 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
     } catch (_) {}
   }
 
-  bool get _isOwner => _currentUserId != null && _item.userId == _currentUserId;
+  bool get _isOwner =>
+      (_currentUserId != null && _item.userId != null && _currentUserId == _item.userId) ||
+      (_currentUsername != null &&
+          _item.sellerUsername != null &&
+          _currentUsername!.toLowerCase() == _item.sellerUsername!.toLowerCase());
 
   bool get _canPurchase =>
       !_isOwner &&
