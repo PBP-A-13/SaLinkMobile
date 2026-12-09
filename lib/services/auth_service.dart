@@ -58,21 +58,63 @@ class AuthService {
     };
   }
 
+
   // Register
   Future<Map<String, dynamic>> register(
     Map<String, dynamic> userData,
   ) async {
     final response = await http.post(
       Uri.parse('$baseUrl/api/v1/auth/register/'),
-      headers: {'Content-Type': 'application/json'},
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
       body: jsonEncode(userData),
     );
 
+    final data = jsonDecode(response.body);
+
+    if (response.statusCode == 201) {
+      return {
+        'success': true,
+        'data': data,
+        'errors': <String, List<String>>{},
+      };
+    }
+
+    final Map<String, List<String>> errors = {};
+
+    if (data is Map<String, dynamic>) {
+      // Error validasi username dan email
+      for (final field in ['username', 'email', 'password']) {
+        final messages = data[field];
+
+        if (messages is List) {
+          errors[field] = messages
+              .map((message) => message.toString())
+              .toList();
+        }
+      }
+
+      // Django mengembalikan error validasi password
+      // tertentu melalui non_field_errors.
+      final generalErrors = data['non_field_errors'];
+
+      if (generalErrors is List) {
+        errors.putIfAbsent('password', () => []);
+        errors['password']!.addAll(
+          generalErrors.map((message) => message.toString()),
+        );
+      }
+    }
+
     return {
-      'success': response.statusCode == 201,
-      'data': jsonDecode(response.body),
+      'success': false,
+      'data': data,
+      'errors': errors,
     };
   }
+
 
   // Mengambil profil pengguna
   Future<Map<String, dynamic>> getProfile() async {
