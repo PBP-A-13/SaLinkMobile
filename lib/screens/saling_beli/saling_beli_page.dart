@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/item_listing.dart';
+import 'package:salink_mobile/screens/auth/login_page.dart';
+import 'package:salink_mobile/screens/saling_beli/saling_beli_chat_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_detail_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_form_page.dart';
 import 'package:salink_mobile/screens/saling_beli/widgets/saling_beli_card.dart';
 import 'package:salink_mobile/screens/saling_beli/widgets/filter_pill.dart';
 import 'package:salink_mobile/screens/saling_beli/widgets/mini_item_card.dart';
+import 'package:salink_mobile/services/auth_service.dart';
 import 'package:salink_mobile/services/saling_beli_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salink_mobile/widgets/left_drawer.dart';
 
 class SalingBeliPage extends StatefulWidget {
@@ -25,8 +29,11 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
 
   final TextEditingController _searchController = TextEditingController();
   final SalingBeliService _apiService = SalingBeliService();
+  final AuthService _authService = AuthService();
 
   late Future<List<ItemListing>> _futureListings;
+  Set<String> _savedItemIds = {};
+  List<String> _recentItemIds = [];
 
   // State Filter & Urutan
   String _selectedSort = 'newest';
@@ -61,65 +68,90 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
     {'value': 'FAIR', 'label': 'Ada Minus'},
   ];
 
-  // Fallback mock items jika server PWS sedang offline/unreachable
-  late final List<ItemListing> _fallbackItems = [
-    ItemListing(
-      id: 'fb-1',
-      title: 'Meja Belajar Lipat Minimalis Kayu',
-      description: 'Meja lipat kokoh cocok untuk kosan dekat Pocin, masih mulus.',
-      category: 'FURNITURE',
-      condition: 'LIKE_NEW',
-      isFree: false,
-      price: '85000',
-      displayImage: 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=500&q=80',
-      pickupLocation: 'Kutek UI',
-      status: 'AVAILABLE',
-      createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-      updatedAt: DateTime.now(),
-    ),
-    ItemListing(
-      id: 'fb-2',
-      title: 'Buku Kalkulus Purcell Edisi 9',
-      description: 'Dihibahkan gratis untuk adik tingkat Fasilkom yang butuh.',
-      category: 'BOOKS',
-      condition: 'GOOD',
-      isFree: true,
-      price: '0',
-      displayImage: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&q=80',
-      pickupLocation: 'Perpustakaan Pusat UI',
-      status: 'AVAILABLE',
-      createdAt: DateTime.now().subtract(const Duration(hours: 5)),
-      updatedAt: DateTime.now(),
-    ),
-    ItemListing(
-      id: 'fb-3',
-      title: 'Kipas Angin Meja Miyako 9 Inch',
-      description: 'Angin kencang, tidak berisik, kabel aman lengkap.',
-      category: 'ELECTRONICS',
-      condition: 'GOOD',
-      isFree: false,
-      price: '60000',
-      displayImage: 'https://images.unsplash.com/photo-1585771724684-38269d6639fd?w=500&q=80',
-      pickupLocation: 'Kober UI',
-      status: 'AVAILABLE',
-      createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      updatedAt: DateTime.now(),
-    ),
-  ];
-
   @override
   void initState() {
     super.initState();
     _loadListings();
+    _loadLocalLists();
   }
 
   void _loadListings() {
     setState(() {
-      _futureListings = _apiService.fetchListings().catchError((error) {
-        // Jika server backend offline / belum ada data, gunakan fallback data
-        return _fallbackItems;
-      });
+      _futureListings = _apiService.fetchListings();
     });
+  }
+
+  Future<void> _loadLocalLists() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _savedItemIds = preferences.getStringList('saling_beli_saved_item_ids')?.toSet() ?? {};
+      _recentItemIds = preferences.getStringList('saling_beli_recent_item_ids') ?? [];
+    });
+  }
+
+  Future<void> _recordRecentlyViewed(ItemListing item) async {
+    final preferences = await SharedPreferences.getInstance();
+    final recent = preferences.getStringList('saling_beli_recent_item_ids') ?? [];
+    recent.remove(item.id);
+    recent.insert(0, item.id);
+    await preferences.setStringList('saling_beli_recent_item_ids', recent.take(5).toList());
+    if (!mounted) return;
+    setState(() => _recentItemIds = recent.take(5).toList());
+  }
+
+  Future<void> _openDetail(ItemListing item) async {
+    await _recordRecentlyViewed(item);
+    if (!mounted) return;
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => SalingBeliDetailPage(initialItem: item)),
+    );
+    if (!mounted) return;
+    if (result == true) {
+      _loadListings();
+    }
+    _loadLocalLists();
+  }
+
+  Future<void> _openSellForm() async {
+    final token = await _authService.getToken();
+    if (!mounted) return;
+    if (token == null || token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login untuk menjual atau menghibahkan barang.')),
+      );
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      if (!mounted) return;
+      final loggedInToken = await _authService.getToken();
+      if (!mounted || loggedInToken == null || loggedInToken.isEmpty) return;
+    }
+
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const SalingBeliFormPage()),
+    );
+    if (!mounted) return;
+    if (result == true) _loadListings();
+  }
+
+  Future<void> _openChat(ItemListing item) async {
+    final token = await _authService.getToken();
+    if (!mounted) return;
+    if (token == null || token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Silakan login untuk menghubungi penjual.')),
+      );
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      if (!mounted) return;
+      final loggedInToken = await _authService.getToken();
+      if (!mounted || loggedInToken == null || loggedInToken.isEmpty) return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => SalingBeliChatPage(item: item)),
+    );
   }
 
   @override
@@ -210,10 +242,34 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
             );
           }
 
-          final allItems = snapshot.data ?? _fallbackItems;
-          final items = _applyFilterAndSort(allItems);
-          final savedItems = allItems.where((i) => i.isFree).toList();
-          final recentlyViewed = allItems.take(2).toList();
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('Katalog gagal dimuat. Periksa koneksi lalu coba lagi.'),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: _loadListings,
+                      child: const Text('COBA LAGI'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final allItems = snapshot.data ?? const <ItemListing>[];
+          final availableItems = allItems.where((item) => item.status == 'AVAILABLE').toList();
+          final items = _applyFilterAndSort(availableItems);
+          final savedItems = allItems.where((item) => _savedItemIds.contains(item.id)).toList();
+          final itemsById = {for (final item in allItems) item.id: item};
+          final recentlyViewed = _recentItemIds
+              .map((id) => itemsById[id])
+              .whereType<ItemListing>()
+              .toList();
 
           return RefreshIndicator(
             color: primaryRust,
@@ -285,17 +341,7 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                             borderRadius: BorderRadius.circular(999),
                           ),
                         ),
-                        onPressed: () async {
-                          final result = await Navigator.push<bool>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const SalingBeliFormPage(),
-                            ),
-                          );
-                          if (result == true) {
-                            _loadListings();
-                          }
-                        },
+                        onPressed: _openSellForm,
                         icon: const Icon(Icons.add_circle_outline, size: 18),
                         label: const Text(
                           'JUAL',
@@ -459,24 +505,9 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                         return SalingBeliCard(
                           item: item,
                           onTap: () async {
-                            final res = await Navigator.push<bool>(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => SalingBeliDetailPage(initialItem: item),
-                              ),
-                            );
-                            if (res == true) {
-                              _loadListings();
-                            }
+                            await _openDetail(item);
                           },
-                          onChatTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Membuka percakapan chat untuk "${item.title}"'),
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
-                          },
+                          onChatTap: () => _openChat(item),
                         );
                       },
                     ),
@@ -559,13 +590,7 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                         itemBuilder: (context, idx) {
                           return MiniItemCard(
                             item: savedItems[idx],
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    SalingBeliDetailPage(initialItem: savedItems[idx]),
-                              ),
-                            ),
+                            onTap: () => _openDetail(savedItems[idx]),
                           );
                         },
                       ),
@@ -596,13 +621,7 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                         itemBuilder: (context, idx) {
                           return MiniItemCard(
                             item: recentlyViewed[idx],
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    SalingBeliDetailPage(initialItem: recentlyViewed[idx]),
-                              ),
-                            ),
+                            onTap: () => _openDetail(recentlyViewed[idx]),
                           );
                         },
                       ),

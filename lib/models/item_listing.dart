@@ -20,9 +20,14 @@ class ItemListing {
   final String? image;
   final String? displayImage;
   final String pickupLocation;
+  final String? payoutMethod;
+  final String? payoutAccountName;
+  final String? payoutAccountNumber;
   final String status;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final List<ItemOffer> offers;
+  final List<ItemOrder> orders;
 
   ItemListing({
     required this.id,
@@ -38,9 +43,14 @@ class ItemListing {
     this.image,
     this.displayImage,
     required this.pickupLocation,
+    this.payoutMethod,
+    this.payoutAccountName,
+    this.payoutAccountNumber,
     required this.status,
     required this.createdAt,
     required this.updatedAt,
+    this.offers = const [],
+    this.orders = const [],
   });
 
   factory ItemListing.fromJson(Map<String, dynamic> json) => ItemListing(
@@ -57,9 +67,20 @@ class ItemListing {
         image: json["image"],
         displayImage: json["display_image"],
         pickupLocation: json["pickup_location"] ?? "",
+        payoutMethod: json["payout_method"]?.toString(),
+        payoutAccountName: json["payout_account_name"]?.toString(),
+        payoutAccountNumber: json["payout_account_number"]?.toString(),
         status: json["status"] ?? "",
         createdAt: DateTime.tryParse(json["created_at"] ?? "") ?? DateTime.now(),
         updatedAt: DateTime.tryParse(json["updated_at"] ?? "") ?? DateTime.now(),
+        offers: (json['offers'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((offer) => ItemOffer.fromJson(Map<String, dynamic>.from(offer)))
+            .toList(),
+        orders: (json['orders'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((order) => ItemOrder.fromJson(Map<String, dynamic>.from(order)))
+            .toList(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -79,4 +100,76 @@ class ItemListing {
         "created_at": createdAt.toIso8601String(),
         "updated_at": updatedAt.toIso8601String(),
       };
+}
+
+class ItemOffer {
+      final String id;
+      final int? buyerId;
+      final String buyerUsername;
+      final String offeredPrice;
+      final String note;
+      final String status;
+
+      const ItemOffer({
+        required this.id,
+        this.buyerId,
+        required this.buyerUsername,
+        required this.offeredPrice,
+        required this.note,
+        required this.status,
+      });
+
+      factory ItemOffer.fromJson(Map<String, dynamic> json) => ItemOffer(
+            id: json['id']?.toString() ?? '',
+            buyerId: int.tryParse(json['buyer_id']?.toString() ?? ''),
+            buyerUsername: json['buyer_username']?.toString() ?? '',
+            offeredPrice: json['offered_price']?.toString() ?? '0',
+            note: json['note']?.toString() ?? '',
+            status: json['status']?.toString() ?? 'PENDING',
+          );
+}
+
+class ItemOrder {
+      final String id;
+      final int? buyerId;
+      final int? sellerId;
+      final String buyerUsername;
+      final String sellerUsername;
+      final String agreedPrice;
+      final String stage;
+      final String stageDisplay;
+      final String paymentProofNote;
+      final String codMeetingTime;
+      final bool buyerConfirmed;
+      final bool sellerConfirmed;
+
+      const ItemOrder({
+        required this.id,
+        this.buyerId,
+        this.sellerId,
+        required this.buyerUsername,
+        required this.sellerUsername,
+        required this.agreedPrice,
+        required this.stage,
+        required this.stageDisplay,
+        required this.paymentProofNote,
+        required this.codMeetingTime,
+        required this.buyerConfirmed,
+        required this.sellerConfirmed,
+      });
+
+      factory ItemOrder.fromJson(Map<String, dynamic> json) => ItemOrder(
+            id: json['id']?.toString() ?? '',
+            buyerId: int.tryParse(json['buyer_id']?.toString() ?? ''),
+            sellerId: int.tryParse(json['seller_id']?.toString() ?? ''),
+            buyerUsername: json['buyer_username']?.toString() ?? '',
+            sellerUsername: json['seller_username']?.toString() ?? '',
+            agreedPrice: json['agreed_price']?.toString() ?? '0',
+            stage: json['stage']?.toString() ?? '',
+            stageDisplay: json['stage_display']?.toString() ?? '',
+            paymentProofNote: json['payment_proof_note']?.toString() ?? '',
+            codMeetingTime: json['cod_meeting_time']?.toString() ?? '',
+            buyerConfirmed: json['buyer_confirmed'] == true,
+            sellerConfirmed: json['seller_confirmed'] == true,
+          );
 }
