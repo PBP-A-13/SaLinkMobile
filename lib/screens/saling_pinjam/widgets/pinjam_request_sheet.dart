@@ -35,7 +35,9 @@ class _RequestSheetState extends State<_RequestSheet> {
 
   late DateTime _start;
   late DateTime _end;
+  List<DateTime> _endOptions = [];
   bool _submitting = false;
+  bool _loadingEndOptions = true;
   String? _error;
 
   @override
@@ -43,6 +45,9 @@ class _RequestSheetState extends State<_RequestSheet> {
     super.initState();
     _start = dateOnly(widget.startDate);
     _end = _start;
+    _endOptions = endDateOptions(widget.item, _start);
+    if (_endOptions.isNotEmpty) _end = _endOptions.first;
+    _loadEndOptions();
   }
 
   @override
@@ -62,12 +67,40 @@ class _RequestSheetState extends State<_RequestSheet> {
     if (picked != null) {
       setState(() {
         _start = dateOnly(picked);
-        _end = _start; // pilihan tanggal kembali ikut disesuaikan
+        _loadingEndOptions = true;
+        _error = null;
+      });
+      await _loadEndOptions();
+    }
+  }
+
+  Future<void> _loadEndOptions() async {
+    try {
+      final options = await _service.fetchAvailableEndDates(
+        widget.item.id,
+        _start,
+      );
+      if (!mounted) return;
+      setState(() {
+        _endOptions = options;
+        _end = options.isEmpty ? _start : options.first;
+        _loadingEndOptions = false;
+        _error = options.isEmpty
+            ? 'Tanggal ini sudah tidak tersedia untuk dipinjam.'
+            : null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _endOptions = [];
+        _loadingEndOptions = false;
+        _error = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
 
   Future<void> _submit() async {
+    if (_loadingEndOptions || _endOptions.isEmpty) return;
     setState(() {
       _submitting = true;
       _error = null;
@@ -83,15 +116,19 @@ class _RequestSheetState extends State<_RequestSheet> {
     if (res['success'] == true) {
       showPinjamSnack(
         context,
-        res['message']?.toString() ?? 'Pengajuan terkirim, menunggu konfirmasi pemilik.',
+        res['message']?.toString() ??
+            'Pengajuan terkirim, menunggu konfirmasi pemilik.',
       );
       Navigator.pop(context, true);
     } else {
       final errors = res['errors'];
-      String message = res['message']?.toString() ?? 'Gagal mengajukan pinjaman.';
+      String message =
+          res['message']?.toString() ?? 'Gagal mengajukan pinjaman.';
       if (errors is Map && errors.isNotEmpty) {
         final first = errors.values.first;
-        message = first is List && first.isNotEmpty ? first.first.toString() : first.toString();
+        message = first is List && first.isNotEmpty
+            ? first.first.toString()
+            : first.toString();
       }
       setState(() {
         _submitting = false;
@@ -102,15 +139,17 @@ class _RequestSheetState extends State<_RequestSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final options = endDateOptions(widget.item, _start);
-    if (!options.contains(_end)) _end = options.first;
-
     return Container(
       decoration: const BoxDecoration(
         color: SaLinkColors.creamLight,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      padding: EdgeInsets.fromLTRB(20, 14, 20, 24 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        24 + MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -145,15 +184,25 @@ class _RequestSheetState extends State<_RequestSheet> {
               onTap: _pickStart,
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
                 decoration: _boxDecoration(),
                 child: Row(
                   children: [
-                    const Icon(Icons.event, size: 18, color: SaLinkColors.orange),
+                    const Icon(
+                      Icons.event,
+                      size: 18,
+                      color: SaLinkColors.orange,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       formatLabel(_start),
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: SaLinkColors.brown),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: SaLinkColors.brown,
+                      ),
                     ),
                   ],
                 ),
@@ -162,16 +211,27 @@ class _RequestSheetState extends State<_RequestSheet> {
             const SizedBox(height: 12),
             Text('Tanggal kembali', style: anton(12)),
             const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: _boxDecoration(),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<DateTime>(
-                  isExpanded: true,
-                  value: _end,
-                  dropdownColor: SaLinkColors.creamLight,
-                  items: options
-                      .map((d) => DropdownMenuItem(
+            if (_loadingEndOptions)
+              const Center(
+                child: CircularProgressIndicator(color: SaLinkColors.orange),
+              )
+            else if (_endOptions.isEmpty)
+              Text(
+                _error ?? 'Tidak ada tanggal pengembalian yang tersedia.',
+                style: const TextStyle(color: Color(0xFFB3261E), fontSize: 12),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: _boxDecoration(),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<DateTime>(
+                    isExpanded: true,
+                    value: _end,
+                    dropdownColor: SaLinkColors.creamLight,
+                    items: _endOptions
+                        .map(
+                          (d) => DropdownMenuItem(
                             value: d,
                             child: Text(
                               endOptionLabel(_start, d),
@@ -180,14 +240,15 @@ class _RequestSheetState extends State<_RequestSheet> {
                                 color: SaLinkColors.brown,
                               ),
                             ),
-                          ))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _end = v);
-                  },
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setState(() => _end = v);
+                    },
+                  ),
                 ),
               ),
-            ),
             const SizedBox(height: 12),
             Text('Catatan untuk pemilik', style: anton(12)),
             const SizedBox(height: 6),
@@ -197,7 +258,10 @@ class _RequestSheetState extends State<_RequestSheet> {
               style: const TextStyle(fontSize: 13, color: SaLinkColors.brown),
               decoration: InputDecoration(
                 hintText: 'Jelaskan keperluan peminjaman dan kesepakatan waktu bertemu...',
-                hintStyle: TextStyle(fontSize: 12, color: SaLinkColors.brown.withValues(alpha: 0.45)),
+                hintStyle: TextStyle(
+                  fontSize: 12,
+                  color: SaLinkColors.brown.withValues(alpha: 0.45),
+                ),
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
@@ -228,12 +292,17 @@ class _RequestSheetState extends State<_RequestSheet> {
                 PinjamButton(
                   label: 'Batal',
                   outlined: true,
-                  onPressed: _submitting ? null : () => Navigator.pop(context, false),
+                  onPressed: _submitting
+                      ? null
+                      : () => Navigator.pop(context, false),
                 ),
                 const SizedBox(width: 10),
                 PinjamButton(
                   label: _submitting ? 'Mengirim...' : 'Ajukan Pinjam',
-                  onPressed: _submitting ? null : _submit,
+                  onPressed:
+                      _submitting || _loadingEndOptions || _endOptions.isEmpty
+                      ? null
+                      : _submit,
                 ),
               ],
             ),
@@ -244,8 +313,8 @@ class _RequestSheetState extends State<_RequestSheet> {
   }
 
   BoxDecoration _boxDecoration() => BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE6D9B5)),
-      );
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: const Color(0xFFE6D9B5)),
+  );
 }

@@ -59,7 +59,9 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
   Future<void> _edit() async {
     final res = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => SalingPinjamFormPage(itemToEdit: _item)),
+      MaterialPageRoute(
+        builder: (_) => SalingPinjamFormPage(itemToEdit: _item),
+      ),
     );
     if (res == true) {
       _changed = true;
@@ -82,11 +84,17 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal', style: TextStyle(color: SaLinkColors.brown)),
+            child: const Text(
+              'Batal',
+              style: TextStyle(color: SaLinkColors.brown),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus', style: TextStyle(color: Color(0xFFB3261E))),
+            child: const Text(
+              'Hapus',
+              style: TextStyle(color: Color(0xFFB3261E)),
+            ),
           ),
         ],
       ),
@@ -119,6 +127,16 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
     }
   }
 
+  Future<void> _loginToRequest() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    );
+    if (!mounted) return;
+    final loggedIn = await _service.isLoggedIn();
+    if (mounted) setState(() => _loggedIn = loggedIn);
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -131,13 +149,18 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
         appBar: AppBar(
           backgroundColor: SaLinkColors.brown,
           foregroundColor: SaLinkColors.yellow,
-          title: Text('SaLink - Pinjam', style: anton(22, color: SaLinkColors.yellow, spacing: 1.2)),
+          title: Text(
+            'SaLink - Pinjam',
+            style: anton(22, color: SaLinkColors.yellow, spacing: 1.2),
+          ),
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator(color: SaLinkColors.orange))
+            ? const Center(
+                child: CircularProgressIndicator(color: SaLinkColors.orange),
+              )
             : _error != null || _item == null
-                ? Center(child: Text(_error ?? 'Barang tidak ditemukan.'))
-                : _buildBody(_item!),
+            ? Center(child: Text(_error ?? 'Barang tidak ditemukan.'))
+            : _buildBody(_item!),
       ),
     );
   }
@@ -153,7 +176,10 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: anton(10, color: SaLinkColors.brown.withValues(alpha: 0.7))),
+          Text(
+            label,
+            style: anton(10, color: SaLinkColors.brown.withValues(alpha: 0.7)),
+          ),
           const SizedBox(height: 3),
           Text(value, style: anton(14)),
         ],
@@ -162,7 +188,7 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
   }
 
   Widget _buildBody(BorrowItem item) {
-    final canRequest = !item.isOwner && item.status != 'UNAVAILABLE';
+    final canRequest = !item.isOwner && item.isAvailable;
 
     return RefreshIndicator(
       color: SaLinkColors.orange,
@@ -175,14 +201,19 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
           children: [
             GestureDetector(
               onTap: () => Navigator.pop(context, _changed),
-              child: Text('← Kembali ke jadwal pinjam', style: anton(12, color: SaLinkColors.orange)),
+              child: Text(
+                '← Kembali ke jadwal pinjam',
+                style: anton(12, color: SaLinkColors.orange),
+              ),
             ),
             const SizedBox(height: 12),
             Container(
               height: 240,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(26),
-                boxShadow: const [BoxShadow(color: SaLinkColors.orange, offset: Offset(0, 4))],
+                boxShadow: const [
+                  BoxShadow(color: SaLinkColors.orange, offset: Offset(0, 4)),
+                ],
               ),
               child: PinjamImage(url: item.imageUrl, radius: 26, iconSize: 64),
             ),
@@ -205,9 +236,19 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Expanded(child: _infoTile('Maksimal pinjam', '${item.maxDurationDays} hari')),
+                Expanded(
+                  child: _infoTile(
+                    'Maksimal pinjam',
+                    '${item.maxDurationDays} hari',
+                  ),
+                ),
                 const SizedBox(width: 8),
-                Expanded(child: _infoTile('Uang jaminan', depositLabel(item.depositFee))),
+                Expanded(
+                  child: _infoTile(
+                    'Uang jaminan',
+                    depositLabel(item.depositFee),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -225,7 +266,10 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
               ),
             ),
             const SizedBox(height: 20),
-            if (item.isOwner) _buildOwnerCard() else _buildBorrowerCard(item, canRequest),
+            if (item.isOwner)
+              _buildOwnerCard()
+            else
+              _buildBorrowerCard(item, canRequest),
           ],
         ),
       ),
@@ -233,14 +277,14 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
   }
 
   Widget _card({required Widget child}) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: SaLinkColors.creamLight,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: child,
-      );
+    width: double.infinity,
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: SaLinkColors.creamLight,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: child,
+  );
 
   Widget _buildOwnerCard() {
     return _card(
@@ -268,7 +312,9 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
                 outlined: true,
                 onPressed: () => Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const SalingPinjamMyBorrowsPage()),
+                  MaterialPageRoute(
+                    builder: (_) => const SalingPinjamMyBorrowsPage(),
+                  ),
                 ),
               ),
             ],
@@ -276,7 +322,10 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
           const Divider(height: 28, color: Color(0xFFE6D9B5)),
           GestureDetector(
             onTap: _delete,
-            child: Text('Hapus barang ini ▾', style: anton(12, color: const Color(0xFFB3261E))),
+            child: Text(
+              'Hapus barang ini ▾',
+              style: anton(12, color: const Color(0xFFB3261E)),
+            ),
           ),
         ],
       ),
@@ -294,8 +343,8 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
             !_loggedIn
                 ? 'Login dulu untuk mengajukan peminjaman.'
                 : (canRequest
-                    ? 'Pilih tanggal pinjam dan kembali, lalu kirim ke pemilik.'
-                    : 'Maaf, barang ini sedang tidak tersedia untuk dipinjam.'),
+                      ? 'Pilih tanggal pinjam dan kembali, lalu kirim ke pemilik.'
+                      : 'Maaf, barang ini sedang tidak tersedia untuk dipinjam.'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
@@ -306,10 +355,7 @@ class _SalingPinjamDetailPageState extends State<SalingPinjamDetailPage> {
           PinjamButton(
             label: _loggedIn ? 'Ajukan Pinjam' : 'Login untuk Meminjam',
             onPressed: !_loggedIn
-                ? () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const LoginPage()),
-                    )
+                ? _loginToRequest
                 : (canRequest ? _request : null),
           ),
         ],
