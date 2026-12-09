@@ -387,7 +387,7 @@ class _MyHomePageState extends State<MyHomePage> {
                                   ? 250.0
                                   : (isTablet ? 260.0 : 280.0);
 
-                              final catalogCardHeight = catalogCardWidth * 0.88 + 135;
+                              final catalogCardHeight = catalogCardWidth * 0.88 + 170;
 
                               return SizedBox(
                                 height: catalogCardHeight,
