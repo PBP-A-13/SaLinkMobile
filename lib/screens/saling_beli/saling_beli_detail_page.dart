@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/item_listing.dart';
+import 'package:salink_mobile/screens/auth/login_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_form_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_theme.dart';
 import 'package:salink_mobile/services/auth_service.dart';
@@ -363,13 +364,8 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                       ),
                       onPressed: () {
                         if (!_isLoggedIn) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Silakan login terlebih dahulu untuk menghubungi penjual.',
-                              ),
-                              backgroundColor: Color(0xFF9C2F21),
-                            ),
+                          _redirectToLogin(
+                            'Silakan login terlebih dahulu untuk menghubungi penjual.',
                           );
                           return;
                         }
@@ -399,14 +395,22 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
     );
   }
 
+  void _redirectToLogin(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFF9C2F21),
+      ),
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginPage()),
+    ).then((_) => _checkCurrentUser());
+  }
+
   Future<void> _handleBuyNow() async {
     if (!_isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Silakan login terlebih dahulu untuk membeli barang.'),
-          backgroundColor: Color(0xFF9C2F21),
-        ),
-      );
+      _redirectToLogin('Silakan login terlebih dahulu untuk membeli barang.');
       return;
     }
 
@@ -432,12 +436,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
 
   Future<void> _showOfferDialog() async {
     if (!_isLoggedIn) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Silakan login terlebih dahulu untuk menawar harga.'),
-          backgroundColor: Color(0xFF9C2F21),
-        ),
-      );
+      _redirectToLogin('Silakan login terlebih dahulu untuk menawar harga.');
       return;
     }
 
