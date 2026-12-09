@@ -121,7 +121,9 @@ class SalingBeliCard extends StatelessWidget {
                           ),
                         const SizedBox(height: 3),
                         Text(
-                          'Penjual #${item.userId}',
+                          item.sellerUsername != null && item.sellerUsername!.isNotEmpty
+                              ? '@${item.sellerUsername}'
+                              : 'Penjual #${item.userId}',
                           style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,

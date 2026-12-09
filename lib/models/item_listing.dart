@@ -9,6 +9,7 @@ String itemListingToJson(List<ItemListing> data) =>
 class ItemListing {
   final String id;
   final int? userId;
+  final String? sellerUsername;
   final String title;
   final String description;
   final String category;
@@ -26,6 +27,7 @@ class ItemListing {
   ItemListing({
     required this.id,
     this.userId,
+    this.sellerUsername,
     required this.title,
     required this.description,
     required this.category,
@@ -44,6 +46,7 @@ class ItemListing {
   factory ItemListing.fromJson(Map<String, dynamic> json) => ItemListing(
         id: json["id"] ?? "",
         userId: json["user_id"],
+        sellerUsername: json["seller_username"],
         title: json["title"] ?? "",
         description: json["description"] ?? "",
         category: json["category"] ?? "",
