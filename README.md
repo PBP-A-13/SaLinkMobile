@@ -48,8 +48,8 @@ Aplikasi ini dibangun menggunakan **Flutter** untuk Proyek Akhir Semester **Pemr
 - Integrasi endpoint DRF `/api/saling-bagi/makanan/` dan `/api/saling-bagi/janji-temu/`.
 
 ### BALQIS RAIHANA: Saling Beli / Preloved & Hibah (`saling_beli`)
-- Katalog barang bekas dan hibah gratis melalui HTTP request ke endpoint DRF `/saling-beli/json/`, lengkap dengan pencarian, filter kategori, filter hibah gratis, dan sorting harga.
-- Halaman detail barang (`SalingBeliDetailPage`) dengan informasi kondisi, titik COD kampus, metode payout, tombol **Beli Sekarang / Klaim Gratis**, **Tawar Harga (Nego)**, **Hubungi Penjual** (wajib login), serta tombol **Edit & Hapus** khusus pemilik barang.
+- Katalog barang bekas dan hibah gratis melalui HTTP request ke endpoint DRF `/saling-beli/json/`, lengkap dengan pencarian, filter kategori, filter hibah gratis, sorting harga, label username penjual, dan paginasi 10 item per segmen (*Muat Lebih Banyak*).
+- Halaman detail barang (`SalingBeliDetailPage`) dengan informasi kondisi, titik COD kampus, metode payout, tombol **Beli Sekarang / Klaim Gratis** + **Tracker Transaksi COD 2-Arah** (`/saling-beli/order/<id>/update-stage/`), **Tawar Harga (Nego)**, **Chat Penjual** (`SalingBeliChatPage`, wajib login), serta tombol **Edit & Hapus** khusus pemilik barang.
 - Formulir tambah dan edit barang (`SalingBeliFormPage`) dengan toggle hibah gratis (Rp0), validasi input, serta integrasi CRUD (`POST /saling-beli/create/`, `PATCH /saling-beli/<id>/update/`, `DELETE /saling-beli/<id>/delete/`).
 
 ### BAGAS MAHENDRA SRIKASTA: Saling Pinjam / Alat & Barang (`saling_pinjam`)
@@ -93,7 +93,9 @@ Data tidak disimpan statis di dalam aplikasi, melainkan diambil dan dikirim seca
 | Saling Beli | PATCH | `/saling-beli/<id>/update/` | Memperbarui data barang milik penjual |
 | Saling Beli | DELETE | `/saling-beli/<id>/delete/` | Menghapus barang milik penjual |
 | Saling Beli | POST | `/saling-beli/detail/<id>/order/` | Membuat pesanan langsung (Beli Sekarang / Klaim Hibah) |
+| Saling Beli | POST | `/saling-beli/order/<id>/update-stage/` | Memperbarui tahap transaksi COD 2-arah |
 | Saling Beli | POST | `/saling-beli/detail/<id>/offer/` | Mengajukan penawaran harga (Nego) ke penjual |
+| Saling Beli | GET / POST | `/saling-beli/detail/<id>/chats/` | Mengambil riwayat & mengirim pesan chat ke penjual |
 | Saling Pinjam | GET | `/saling-pinjam/api/items/` | Mengambil daftar barang yang dapat dipinjam |
 | Saling Pinjam | POST | `/saling-pinjam/api/items/` | Mendaftarkan barang pinjaman baru |
 | Saling Pinjam | POST | `/saling-pinjam/api/items/<id>/update/` | Memperbarui data barang pinjaman milik sendiri |
@@ -138,5 +140,5 @@ Dalam pengembangan **SaLink Mobile**, kelompok kami memanfaatkan bantuan AI (*co
 
 ### Perbaikan Manual yang Dilakukan
 - Melakukan *refactoring* penanganan `BuildContext` dengan menyimpan referensi `ScaffoldMessengerState` sebelum `await` dan memastikan pengecekan `if (!mounted) return;`.
-- Menambahkan *backward compatibility* pada model `ActiveBorrowSlot` serta menyesuaikan *widget test* dan *backend unit test* hingga `flutter analyze` (0 *issues*) dan seluruh test suite lulus.
-- Memverifikasi langsung seluruh endpoint terhadap server PWS dan melakukan pengujian manual di perangkat Android.
+- Menambahkan *backward compatibility* pada model `ActiveBorrowSlot`, safe JSON decoding (`_safeJsonDecode`) untuk menangani respons non-JSON, serta menyesuaikan *widget test* dan *backend unit test* hingga `flutter analyze` (0 *issues*) dan seluruh 13 *test* lulus.
+- Memperbaiki *RenderFlex bottom overflow* pada `menu.dart` (`mainAxisExtent` & `catalogCardHeight`) serta `saling_beli_page.dart` (`childAspectRatio`), dan memverifikasi seluruh endpoint terhadap server PWS serta perangkat Android.
