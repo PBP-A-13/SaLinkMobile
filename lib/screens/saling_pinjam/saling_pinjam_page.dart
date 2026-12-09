@@ -68,7 +68,11 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
     List<BorrowItem> items = [];
     bool failed = false;
     try {
-      items = await _service.fetchItems(query: _searchQuery, category: _selectedCategory);
+      items = await _service.fetchItems(
+        query: _searchQuery,
+        category: _selectedCategory,
+        selectedDate: _selectedDate,
+      );
     } catch (_) {
       failed = true;
     }
@@ -110,8 +114,9 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
   bool get _slotsFull => _myActive.length >= kMaxActiveBorrows;
 
   /// Barang yang bisa diajukan: bukan milik sendiri dan tidak sedang dipinjam / dinonaktifkan.
-  List<BorrowItem> get _availableItems =>
-      _items.where((i) => !i.isOwner && i.status == 'AVAILABLE').toList();
+  List<BorrowItem> get _availableItems => _items
+      .where((i) => i.availableOnSelectedDate == true)
+      .toList();
 
   bool _alreadyRequested(BorrowItem item) => _myActive.any((s) => s.item.id == item.id);
 
@@ -162,6 +167,7 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
       _month = prev;
       _selectedDate = prev.isBefore(_today) ? _today : prev;
     });
+    _loadData();
   }
 
   void _nextMonth() {
@@ -170,6 +176,7 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
       _month = next;
       _selectedDate = next;
     });
+    _loadData();
   }
 
   // ---------- UI ----------
@@ -220,7 +227,10 @@ class _SalingPinjamPageState extends State<SalingPinjamPage> {
                 month: _month,
                 selectedDate: _selectedDate,
                 bookings: _myActive,
-                onDateSelected: (d) => setState(() => _selectedDate = d),
+                onDateSelected: (d) {
+                  setState(() => _selectedDate = d);
+                  _loadData();
+                },
                 onPrevMonth: _month.isAfter(DateTime(_today.year, _today.month, 1)) ? _prevMonth : null,
                 onNextMonth: _nextMonth,
               ),

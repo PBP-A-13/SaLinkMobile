@@ -1,12 +1,16 @@
 import 'package:flutter/foundation.dart';
+
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:salink_mobile/models/borrow_item.dart';
 import 'package:salink_mobile/services/auth_service.dart';
 
 class PinjamAuthException implements Exception {
   final String message;
-  PinjamAuthException([this.message = 'Sesi login tidak valid. Silakan login lagi.']);
+  PinjamAuthException([
+    this.message = 'Sesi login tidak valid. Silakan login lagi.',
+  ]);
   @override
   String toString() => message;
 }
@@ -54,14 +58,21 @@ class SalingPinjamService {
       );
       final body = _decode(response);
       if (okCodes.contains(response.statusCode)) {
-        return {'success': true, 'data': body['data'], 'message': body['message']};
+        return {
+          'success': true,
+          'data': body['data'],
+          'message': body['message'],
+        };
       }
       final raw = utf8.decode(response.bodyBytes, allowMalformed: true);
-      debugPrint('[SalingPinjam] POST $path -> ${response.statusCode}: '
-          '${raw.length > 300 ? raw.substring(0, 300) : raw}');
+      debugPrint(
+        '[SalingPinjam] POST $path -> ${response.statusCode}: '
+        '${raw.length > 300 ? raw.substring(0, 300) : raw}',
+      );
       return {
         'success': false,
-        'message': body['message'] ?? '$fallbackMessage (HTTP ${response.statusCode})',
+        'message':
+            body['message'] ?? '$fallbackMessage (HTTP ${response.statusCode})',
         'errors': body['errors'],
       };
     } catch (_) {
@@ -70,10 +81,19 @@ class SalingPinjamService {
   }
 
   /// Daftar semua barang pinjaman (bisa filter q & category)
-  Future<List<BorrowItem>> fetchItems({String query = '', String category = ''}) async {
+  Future<List<BorrowItem>> fetchItems({
+    String query = '',
+    String category = '',
+    DateTime? selectedDate,
+  }) async {
     final queryParams = <String, String>{};
     if (query.isNotEmpty) queryParams['q'] = query;
     if (category.isNotEmpty) queryParams['category'] = category;
+    if (selectedDate != null) {
+      final date = selectedDate;
+      queryParams['date'] =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    }
 
     final uri = Uri.parse('$baseUrl/api/items/')
         .replace(queryParameters: queryParams.isEmpty ? null : queryParams);
@@ -84,7 +104,9 @@ class SalingPinjamService {
       final List<dynamic> data = body['data'] ?? [];
       return data.map((json) => BorrowItem.fromJson(json)).toList();
     }
-    throw Exception('Gagal memuat barang pinjaman: HTTP ${response.statusCode}');
+    throw Exception(
+      'Gagal memuat barang pinjaman: HTTP ${response.statusCode}',
+    );
   }
 
   /// Detail satu barang
@@ -99,6 +121,35 @@ class SalingPinjamService {
     throw Exception('Gagal memuat detail barang: HTTP ${response.statusCode}');
   }
 
+  Future<List<DateTime>> fetchAvailableEndDates(
+    String id,
+    DateTime startDate,
+  ) async {
+    final date = startDate;
+    final start =
+        '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/items/$id/')
+          .replace(queryParameters: {'start_date': start}),
+      headers: await _headers(),
+    );
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Gagal memuat tanggal pengembalian: HTTP ${response.statusCode}',
+      );
+    }
+    final rawOptions = _decode(response)['data']?['end_date_options'];
+    if (rawOptions is! List) {
+      throw const FormatException(
+        'Respons tanggal pengembalian tidak valid.',
+      );
+    }
+    return rawOptions
+        .whereType<Map<String, dynamic>>()
+        .map((option) => DateTime.parse(option['value'].toString()))
+        .toList();
+  }
+
   /// Pinjamkan barang baru
   Future<Map<String, dynamic>> createItem(Map<String, dynamic> payload) {
     return _post(
@@ -110,7 +161,10 @@ class SalingPinjamService {
   }
 
   /// Edit barang milik sendiri
-  Future<Map<String, dynamic>> updateItem(String id, Map<String, dynamic> payload) {
+  Future<Map<String, dynamic>> updateItem(
+    String id,
+    Map<String, dynamic> payload,
+  ) {
     return _post(
       '/api/items/$id/update/',
       payload,
@@ -181,7 +235,10 @@ class SalingPinjamService {
   }
 
   /// Pemilik menyetujui / menolak pengajuan. [status] = 'APPROVED' atau 'REJECTED'
-  Future<Map<String, dynamic>> updateRequestStatus(String requestId, String status) {
+  Future<Map<String, dynamic>> updateRequestStatus(
+    String requestId,
+    String status,
+  ) {
     return _post(
       '/api/requests/$requestId/status/',
       {'status': status},
