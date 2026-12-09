@@ -372,6 +372,53 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
             ),
             const SizedBox(height: 24),
 
+            if (_isOwner && _item.status == 'RESERVED') ...[
+              Container(
+                padding: const EdgeInsets.all(14),
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: creamInput,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: darkBrown, width: 2),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'BARANG SEDANG DIPESAN (RESERVED)',
+                      style: TextStyle(
+                        fontFamily: 'Anton',
+                        fontSize: 14,
+                        color: primaryRust,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Konfirmasi pesanan atau perbarui tahap COD dengan pembeli.',
+                      style: TextStyle(fontSize: 12, color: darkBrown),
+                    ),
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2F5A12),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      onPressed: _item.orders.isNotEmpty
+                          ? () => _showOrderTrackerSheet(_item.orders.first)
+                          : null,
+                      icon: const Icon(Icons.verified_outlined),
+                      label: const Text(
+                        'KONFIRMASI / KELOLA COD',
+                        style: TextStyle(fontFamily: 'Anton', fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             // Tombol Aksi Beli, Nego, & Chat
             if (_userStatusReady && !_isOwner && _canPurchase) ...[
               Row(
