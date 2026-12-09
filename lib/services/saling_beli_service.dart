@@ -10,6 +10,16 @@ class SalingBeliService {
 
   final AuthService _authService = AuthService();
 
+  Map<String, dynamic> _safeJsonDecode(String body, int statusCode) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return {'data': decoded};
+    } catch (_) {
+      return {'error': 'Respons server tidak valid (HTTP $statusCode).'};
+    }
+  }
+
   Map<String, dynamic> _decodeObject(http.Response response) {
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is Map<String, dynamic>) return decoded;
@@ -122,7 +132,7 @@ class SalingBeliService {
       body: jsonEncode(payload),
     );
 
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
     if (response.statusCode == 200) {
       return {'success': true, 'data': data};
     } else {
@@ -164,7 +174,7 @@ class SalingBeliService {
       body: jsonEncode({}),
     );
 
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
     if (response.statusCode == 200 || response.statusCode == 201) {
       return {
         'success': true,
@@ -195,7 +205,7 @@ class SalingBeliService {
       body: jsonEncode({'offered_price': offerPrice, 'note': message}),
     );
 
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
     if (response.statusCode == 200 || response.statusCode == 201) {
       return {
         'success': true,
@@ -334,7 +344,7 @@ class SalingBeliService {
       }),
     );
 
-    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
     if (response.statusCode == 200) {
       return {
         'success': true,
