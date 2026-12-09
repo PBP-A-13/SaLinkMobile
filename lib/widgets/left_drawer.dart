@@ -12,6 +12,7 @@ import 'package:salink_mobile/screens/saling_bagi/saling_bagi_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_page.dart';
 import 'package:salink_mobile/screens/auth/register_page.dart';
 import 'package:salink_mobile/screens/faq_page.dart';
+import 'package:salink_mobile/screens/panduan_cod.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
@@ -348,6 +349,21 @@ class LeftDrawer extends StatelessWidget {
                 );
               },
             ),
+
+          _buildMenuItem(
+            context,
+            icon: Icons.shield_outlined,
+            title: 'Panduan Keamanan COD',
+            subtitle: 'Tips aman saat serah terima barang',
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const PanduanKeamananCodPage(),
+                ),
+              );
+            },
+          ),
 
           const Divider(
             color: SaLinkColors.cream,
