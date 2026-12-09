@@ -11,6 +11,7 @@ import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_page.dart';
 import 'package:salink_mobile/screens/saling_bagi/saling_bagi_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_page.dart';
 import 'package:salink_mobile/screens/auth/register_page.dart';
+import 'package:salink_mobile/screens/faq_page.dart';
 
 class LeftDrawer extends StatelessWidget {
   const LeftDrawer({super.key});
@@ -332,6 +333,21 @@ class LeftDrawer extends StatelessWidget {
               );
             },
           ),
+
+          _buildMenuItem(
+              context,
+              icon: Icons.help_outline,
+              title: 'FAQ & Syarat Ketentuan',
+              subtitle: 'Pertanyaan umum dan aturan SaLink',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const FAQPage(),
+                  ),
+                );
+              },
+            ),
 
           const Divider(
             color: SaLinkColors.cream,
