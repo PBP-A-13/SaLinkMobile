@@ -148,6 +148,8 @@ Bitrise punya konfigurasi proyek di `bitrise.yml`: pull request ke `main` menjal
 
 Untuk menjalankan build secara manual dari dashboard, pilih branch `main` dan workflow `release_apk`; APK tersedia di halaman build pada tab **Artifacts**. Jika memakai workflow dashboard `build_app`, atur **Platform** pada step Flutter Build ke **Android only** agar build tidak mencoba menandatangani aplikasi iOS.
 
+Nama APK Bitrise mengikuti format `SaLinkMobile-<nomor-build>.apk`. Jika artifact tidak muncul, periksa apakah step **Deploy to Bitrise.io** berhasil.
+
 - [GitHub Actions](https://github.com/PBP-A-13/SaLinkMobile/actions)
 - [GitHub Release terbaru](https://github.com/PBP-A-13/SaLinkMobile/releases/latest)
 - [APK Bitrise — tautan instalasi publik](https://app.bitrise.io/installable-artifacts/f13b409f-2fd8-48a7-b95e-f4817b561f32/public-install-page/55d4a7109f829769ce8b6141564224e5)
