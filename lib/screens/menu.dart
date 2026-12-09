@@ -202,7 +202,7 @@ class _MyHomePageState extends State<MyHomePage> {
                                 const NeverScrollableScrollPhysics(),
                             crossAxisSpacing: 20,
                             mainAxisSpacing: 20,
-                            mainAxisExtent: 285,
+                            mainAxisExtent: 315,
 
                             children: [
                               _ServiceCard(
