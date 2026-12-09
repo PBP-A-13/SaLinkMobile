@@ -451,7 +451,7 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
-                        childAspectRatio: 0.65,
+                        childAspectRatio: 0.58,
                       ),
                       itemCount: items.length > _displayLimit ? _displayLimit : items.length,
                       itemBuilder: (context, index) {
