@@ -111,4 +111,65 @@ class SalingBeliService {
 
     return response.statusCode == 204;
   }
+
+  /// Membuat pesanan langsung (Buy Now / Klaim Hibah)
+  Future<Map<String, dynamic>> createOrder(String listingId) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/detail/$listingId/order/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode({}),
+    );
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return {
+        'success': true,
+        'message': data['message'] ?? 'Pesanan berhasil dibuat!',
+        'data': data,
+      };
+    }
+    return {
+      'success': false,
+      'message': data['error'] ?? data['message'] ?? 'Gagal membuat pesanan.',
+    };
+  }
+
+  /// Mengajukan penawaran harga (Nego)
+  Future<Map<String, dynamic>> makeOffer(
+    String listingId,
+    int offerPrice, {
+    String message = '',
+  }) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/detail/$listingId/offer/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode({
+        'offer_price': offerPrice,
+        'message': message,
+      }),
+    );
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return {
+        'success': true,
+        'message': data['message'] ?? 'Penawaran harga berhasil dikirim!',
+        'data': data,
+      };
+    }
+    return {
+      'success': false,
+      'message': data['error'] ?? data['message'] ?? 'Gagal mengirim penawaran.',
+    };
+  }
 }

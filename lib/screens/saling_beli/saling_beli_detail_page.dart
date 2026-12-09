@@ -279,7 +279,67 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
             ),
             const SizedBox(height: 24),
 
-            // Tombol Aksi Kontak / Pesan
+            // Tombol Aksi Beli, Nego, & Chat
+            if (!_isOwner) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2F5A12),
+                          foregroundColor: Colors.white,
+                          elevation: 2,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        onPressed: _isLoading ? null : _handleBuyNow,
+                        icon: const Icon(Icons.shopping_cart_checkout),
+                        label: Text(
+                          _item.isFree ? 'KLAIM GRATIS' : 'BELI SEKARANG',
+                          style: const TextStyle(
+                            fontFamily: 'Anton',
+                            fontSize: 14,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (!_item.isFree) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 48,
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: darkBrown, width: 2),
+                            backgroundColor: creamInput,
+                            foregroundColor: darkBrown,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          onPressed: _isLoading ? null : _showOfferDialog,
+                          icon: const Icon(Icons.local_offer_outlined),
+                          label: const Text(
+                            'TAWAR HARGA',
+                            style: TextStyle(
+                              fontFamily: 'Anton',
+                              fontSize: 14,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 10),
+            ],
             Row(
               children: [
                 Expanded(
@@ -330,6 +390,136 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _handleBuyNow() async {
+    if (_currentUserId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Silakan login terlebih dahulu untuk membeli barang.'),
+          backgroundColor: Color(0xFF9C2F21),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final res = await _apiService.createOrder(_item.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message'] ?? 'Pesanan diproses.'),
+          backgroundColor: res['success'] == true
+              ? const Color(0xFF2F5A12)
+              : const Color(0xFF9C2F21),
+        ),
+      );
+      if (res['success'] == true) {
+        _refreshDetail();
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _showOfferDialog() async {
+    if (_currentUserId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Silakan login terlebih dahulu untuk menawar harga.'),
+          backgroundColor: Color(0xFF9C2F21),
+        ),
+      );
+      return;
+    }
+
+    final priceController = TextEditingController();
+    final msgController = TextEditingController();
+
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: creamInput,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: darkBrown, width: 2),
+        ),
+        title: const Text(
+          'TAWAR HARGA (NEGO)',
+          style: TextStyle(fontFamily: 'Anton', color: darkBrown),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: priceController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Harga Penawaran (Rp)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: msgController,
+              decoration: const InputDecoration(
+                labelText: 'Pesan untuk Penjual (Opsional)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('BATAL', style: TextStyle(color: darkBrown)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryRust,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('KIRIM TAWARAN', style: TextStyle(fontFamily: 'Anton')),
+          ),
+        ],
+      ),
+    );
+
+    if (submitted != true || !mounted) return;
+    final offerPrice = int.tryParse(priceController.text.trim());
+    if (offerPrice == null || offerPrice <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Masukkan nominal penawaran yang valid.'),
+          backgroundColor: Color(0xFF9C2F21),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    try {
+      final res = await _apiService.makeOffer(
+        _item.id,
+        offerPrice,
+        message: msgController.text.trim(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message'] ?? 'Penawaran dikirim.'),
+          backgroundColor: res['success'] == true
+              ? const Color(0xFF2F5A12)
+              : const Color(0xFF9C2F21),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Widget _buildMetaRow(String label, String value) {
