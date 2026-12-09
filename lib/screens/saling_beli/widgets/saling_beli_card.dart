@@ -119,6 +119,19 @@ class SalingBeliCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                        const SizedBox(height: 3),
+                        Text(
+                          item.sellerUsername != null && item.sellerUsername!.isNotEmpty
+                              ? '@${item.sellerUsername}'
+                              : 'Penjual #${item.userId}',
+                          style: const TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8C5A1F),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
 
