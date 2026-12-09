@@ -172,4 +172,51 @@ class SalingBeliService {
       'message': data['error'] ?? data['message'] ?? 'Gagal mengirim penawaran.',
     };
   }
+
+  /// Mengambil riwayat chat untuk satu barang
+  Future<List<Map<String, dynamic>>> fetchItemChats(String listingId) async {
+    final token = await _authService.getToken();
+    final response = await http.get(
+      Uri.parse('$baseUrl/detail/$listingId/chats/'),
+      headers: {
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      final List<dynamic> list = decoded is List
+          ? decoded
+          : (decoded['messages'] ?? decoded['chats'] ?? decoded['data'] ?? []);
+      return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    }
+    throw Exception('Gagal memuat chat: HTTP ${response.statusCode}');
+  }
+
+  /// Mengirim pesan chat baru ke penjual/pembeli
+  Future<Map<String, dynamic>> sendItemChat(
+    String listingId,
+    String message,
+  ) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/detail/$listingId/chats/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode({'message': message}),
+    );
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      return {'success': true, 'data': data};
+    }
+    return {
+      'success': false,
+      'message': data['error'] ?? data['message'] ?? 'Gagal mengirim pesan.',
+    };
+  }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/item_listing.dart';
 import 'package:salink_mobile/screens/auth/login_page.dart';
+import 'package:salink_mobile/screens/saling_beli/saling_beli_chat_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_form_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_theme.dart';
 import 'package:salink_mobile/services/auth_service.dart';
@@ -369,9 +370,10 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                           );
                           return;
                         }
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Fitur chat/nego dibuka untuk "${_item.title}"'),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SalingBeliChatPage(item: _item),
                           ),
                         );
                       },
