@@ -29,6 +29,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
 
   late ItemListing _item;
   bool _isLoading = false;
+  bool _isLoggedIn = false;
   int? _currentUserId;
 
   @override
@@ -40,11 +41,17 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   }
 
   Future<void> _checkCurrentUser() async {
+    final token = await _authService.getToken();
+    if (mounted) {
+      setState(() {
+        _isLoggedIn = token != null && token.isNotEmpty;
+      });
+    }
     try {
       final profile = await _authService.getProfile();
       if (mounted) {
         setState(() {
-          _currentUserId = profile['id'];
+          _currentUserId = profile['id'] ?? profile['user_id'];
         });
       }
     } catch (_) {}
@@ -355,7 +362,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                         ),
                       ),
                       onPressed: () {
-                        if (_currentUserId == null) {
+                        if (!_isLoggedIn) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text(
@@ -393,7 +400,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   }
 
   Future<void> _handleBuyNow() async {
-    if (_currentUserId == null) {
+    if (!_isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Silakan login terlebih dahulu untuk membeli barang.'),
@@ -424,7 +431,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   }
 
   Future<void> _showOfferDialog() async {
-    if (_currentUserId == null) {
+    if (!_isLoggedIn) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Silakan login terlebih dahulu untuk menawar harga.'),
