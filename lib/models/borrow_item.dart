@@ -11,6 +11,7 @@ class BorrowItem {
   final String status;
   final String ownerUsername;
   final bool isOwner;
+  final bool? availableOnSelectedDate;
 
   const BorrowItem({
     required this.id,
@@ -25,6 +26,7 @@ class BorrowItem {
     required this.status,
     required this.ownerUsername,
     this.isOwner = false,
+    this.availableOnSelectedDate,
   });
 
   bool get isAvailable => status == 'AVAILABLE';
@@ -46,6 +48,7 @@ class BorrowItem {
       status: json['status']?.toString() ?? 'AVAILABLE',
       ownerUsername: json['owner']?.toString() ?? '',
       isOwner: json['is_owner'] == true,
+      availableOnSelectedDate: json['is_available_on_selected_date'] as bool?,
     );
   }
 
