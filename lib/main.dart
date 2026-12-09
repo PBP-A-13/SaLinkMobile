@@ -1,4 +1,5 @@
-﻿import 'package:flutter/material.dart';
+﻿import 'package:salink_mobile/screens/splash_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:pbp_django_auth/pbp_django_auth.dart';
 import 'package:provider/provider.dart';
 import 'package:salink_mobile/screens/menu.dart';
@@ -27,7 +28,7 @@ class MyApp extends StatelessWidget {
           ),
           useMaterial3: true,
         ),
-        home: const MyHomePage(),
+        home: const SplashScreen(),
       ),
     );
   }
