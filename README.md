@@ -118,7 +118,7 @@ Data tidak disimpan statis di dalam aplikasi, melainkan diambil dan dikirim seca
 
 - **Desain Figma:** [SaLink UI/UX Wireframe](https://www.figma.com/design/mLX7a6qFC62AiaaPumui8N/SaLink)
 - **APK (GitHub Release):** *(ditambahkan setelah rilis)*
-- **APK (Bitrise):** *(ditambahkan setelah rilis)*
+- **APK (Bitrise):** [SaLink Mobile APK (Bitrise)](https://app.bitrise.io/release-management/workspaces/7ca049257c53f82a/connected-apps/b2fcda6f-9736-4a26-a0fc-b48f8ed69769/installable-artifacts/f13b409f-2fd8-48a7-b95e-f4817b561f32)
 - **Video Promosi (Bonus):** [Video Promosi SaLink (Web & Mobile)](https://youtu.be/06TC-oW_Mt8)
 
 
