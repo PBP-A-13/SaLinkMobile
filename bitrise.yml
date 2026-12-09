@@ -1,0 +1,43 @@
+format_version: '23'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: flutter
+
+workflows:
+  verify:
+    steps:
+      - git-clone@8: {}
+      - flutter-installer@0:
+          inputs:
+            - version: 3.50.2
+      - script@1:
+          title: Analisis dan pengujian Flutter
+          inputs:
+            - content: |-
+                flutter pub get
+                flutter analyze --no-fatal-infos
+                flutter test
+
+  release_apk:
+    steps:
+      - git-clone@8: {}
+      - flutter-installer@0:
+          inputs:
+            - version: 3.50.2
+      - script@1:
+          title: Build APK release
+          inputs:
+            - content: |-
+                set -euo pipefail
+                flutter pub get
+                flutter analyze --no-fatal-infos
+                flutter test
+                flutter build apk --release
+                mkdir -p "$BITRISE_DEPLOY_DIR"
+                cp build/app/outputs/flutter-apk/app-release.apk "$BITRISE_DEPLOY_DIR/SaLinkMobile-${BITRISE_BUILD_NUMBER}.apk"
+      - deploy-to-bitrise-io@2: {}
+
+trigger_map:
+  - push_branch: main
+    workflow: release_apk
+  - pull_request_target_branch: main
+    workflow: verify

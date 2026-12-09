@@ -100,27 +100,30 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                         const SizedBox(height: 22),
                         // "Sa" dari kiri, "Link" dari kanan
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Opacity(
-                              opacity: sa.value.clamp(0.0, 1.0),
-                              child: Transform.translate(
-                                offset: Offset(-w * 0.6 * (1 - sa.value), 0),
-                                child: Text('Sa', style: _wordStyle(fontSize, Colors.white)),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Opacity(
+                                opacity: sa.value.clamp(0.0, 1.0),
+                                child: Transform.translate(
+                                  offset: Offset(-w * 0.6 * (1 - sa.value), 0),
+                                  child: Text('Sa', style: _wordStyle(fontSize, Colors.white)),
+                                ),
                               ),
-                            ),
-                            Opacity(
-                              opacity: link.value.clamp(0.0, 1.0),
-                              child: Transform.translate(
-                                offset: Offset(w * 0.6 * (1 - link.value), 0),
-                                child: Text('Link',
-                                    style: _wordStyle(fontSize, SaLinkColors.yellow)),
+                              Opacity(
+                                opacity: link.value.clamp(0.0, 1.0),
+                                child: Transform.translate(
+                                  offset: Offset(w * 0.6 * (1 - link.value), 0),
+                                  child: Text('Link',
+                                      style: _wordStyle(fontSize, SaLinkColors.yellow)),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 26),
                         // 4 modul

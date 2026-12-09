@@ -6,7 +6,7 @@ import 'package:salink_mobile/screens/saling_beli/saling_beli_page.dart';
 import 'package:salink_mobile/screens/saling_pinjam/saling_pinjam_page.dart';
 
 void main() {
-  testWidgets('SaLink Mobile root smoke test (LoginPage displayed initially)',
+  testWidgets('Splash screen transitions to home page without overflow',
       (WidgetTester tester) async {
     // Memberikan resolusi layar standar mobile agar tidak overflow saat test rendering
     tester.view.physicalSize = const Size(1080, 2400);
