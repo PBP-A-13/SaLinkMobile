@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/item_listing.dart';
 import 'package:salink_mobile/screens/auth/login_page.dart';
+import 'package:salink_mobile/screens/saling_beli/saling_beli_activity_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_chat_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_detail_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_form_page.dart';
@@ -85,17 +86,24 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
     final preferences = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _savedItemIds = preferences.getStringList('saling_beli_saved_item_ids')?.toSet() ?? {};
-      _recentItemIds = preferences.getStringList('saling_beli_recent_item_ids') ?? [];
+      _savedItemIds =
+          preferences.getStringList('saling_beli_saved_item_ids')?.toSet() ??
+          {};
+      _recentItemIds =
+          preferences.getStringList('saling_beli_recent_item_ids') ?? [];
     });
   }
 
   Future<void> _recordRecentlyViewed(ItemListing item) async {
     final preferences = await SharedPreferences.getInstance();
-    final recent = preferences.getStringList('saling_beli_recent_item_ids') ?? [];
+    final recent =
+        preferences.getStringList('saling_beli_recent_item_ids') ?? [];
     recent.remove(item.id);
     recent.insert(0, item.id);
-    await preferences.setStringList('saling_beli_recent_item_ids', recent.take(5).toList());
+    await preferences.setStringList(
+      'saling_beli_recent_item_ids',
+      recent.take(5).toList(),
+    );
     if (!mounted) return;
     setState(() => _recentItemIds = recent.take(5).toList());
   }
@@ -103,15 +111,40 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
   Future<void> _openDetail(ItemListing item) async {
     await _recordRecentlyViewed(item);
     if (!mounted) return;
-    final result = await Navigator.push<bool>(
+    await Navigator.push<bool>(
       context,
-      MaterialPageRoute(builder: (_) => SalingBeliDetailPage(initialItem: item)),
+      MaterialPageRoute(
+        builder: (_) => SalingBeliDetailPage(initialItem: item),
+      ),
     );
     if (!mounted) return;
-    if (result == true) {
-      _loadListings();
-    }
+    _loadListings();
     _loadLocalLists();
+  }
+
+  Future<void> _openActivity() async {
+    var token = await _authService.getToken();
+    if (!mounted) return;
+    if (token == null || token.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Login untuk membuka riwayat pesanan dan chat.'),
+        ),
+      );
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      if (!mounted) return;
+      token = await _authService.getToken();
+      if (!mounted || token == null || token.isEmpty) return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const SalingBeliActivityPage()),
+    );
+    if (mounted) _loadListings();
   }
 
   Future<void> _openSellForm() async {
@@ -119,9 +152,16 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
     if (!mounted) return;
     if (token == null || token.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan login untuk menjual atau menghibahkan barang.')),
+        const SnackBar(
+          content: Text(
+            'Silakan login untuk menjual atau menghibahkan barang.',
+          ),
+        ),
       );
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
       if (!mounted) return;
       final loggedInToken = await _authService.getToken();
       if (!mounted || loggedInToken == null || loggedInToken.isEmpty) return;
@@ -140,9 +180,14 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
     if (!mounted) return;
     if (token == null || token.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Silakan login untuk menghubungi penjual.')),
+        const SnackBar(
+          content: Text('Silakan login untuk menghubungi penjual.'),
+        ),
       );
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => const LoginPage()));
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
       if (!mounted) return;
       final loggedInToken = await _authService.getToken();
       if (!mounted || loggedInToken == null || loggedInToken.isEmpty) return;
@@ -172,23 +217,23 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
       if (_selectedCategory.isNotEmpty && item.category != _selectedCategory) {
         return false;
       }
-      if (_selectedCondition.isNotEmpty && item.condition != _selectedCondition) {
+      if (_selectedCondition.isNotEmpty &&
+          item.condition != _selectedCondition) {
         return false;
       }
       return true;
-    }).toList()
-      ..sort((a, b) {
-        if (_selectedSort == 'newest') {
-          return b.createdAt.compareTo(a.createdAt);
-        } else if (_selectedSort == 'oldest') {
-          return a.createdAt.compareTo(b.createdAt);
-        } else if (_selectedSort == 'name_asc') {
-          return a.title.compareTo(b.title);
-        } else if (_selectedSort == 'name_desc') {
-          return b.title.compareTo(a.title);
-        }
-        return 0;
-      });
+    }).toList()..sort((a, b) {
+      if (_selectedSort == 'newest') {
+        return b.createdAt.compareTo(a.createdAt);
+      } else if (_selectedSort == 'oldest') {
+        return a.createdAt.compareTo(b.createdAt);
+      } else if (_selectedSort == 'name_asc') {
+        return a.title.compareTo(b.title);
+      } else if (_selectedSort == 'name_desc') {
+        return b.title.compareTo(a.title);
+      }
+      return 0;
+    });
   }
 
   void _resetFilters() {
@@ -226,6 +271,11 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
         ),
         actions: [
           IconButton(
+            icon: const Icon(Icons.receipt_long, color: marigoldYellow),
+            onPressed: _openActivity,
+            tooltip: 'Riwayat pesanan & chat',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh, color: marigoldYellow),
             onPressed: _loadListings,
             tooltip: 'Segarkan Katalog',
@@ -249,7 +299,9 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Katalog gagal dimuat. Periksa koneksi lalu coba lagi.'),
+                    const Text(
+                      'Katalog gagal dimuat. Periksa koneksi lalu coba lagi.',
+                    ),
                     const SizedBox(height: 12),
                     ElevatedButton(
                       onPressed: _loadListings,
@@ -262,9 +314,13 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
           }
 
           final allItems = snapshot.data ?? const <ItemListing>[];
-          final availableItems = allItems.where((item) => item.status == 'AVAILABLE').toList();
+          final availableItems = allItems
+              .where((item) => item.status == 'AVAILABLE')
+              .toList();
           final items = _applyFilterAndSort(availableItems);
-          final savedItems = allItems.where((item) => _savedItemIds.contains(item.id)).toList();
+          final savedItems = allItems
+              .where((item) => _savedItemIds.contains(item.id))
+              .toList();
           final itemsById = {for (final item in allItems) item.id: item};
           final recentlyViewed = _recentItemIds
               .map((id) => itemsById[id])
@@ -294,7 +350,11 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           child: Row(
                             children: [
-                              const Icon(Icons.search, color: darkBrown, size: 22),
+                              const Icon(
+                                Icons.search,
+                                color: darkBrown,
+                                size: 22,
+                              ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: TextField(
@@ -324,7 +384,11 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                                     _searchController.clear();
                                     setState(() => _searchQuery = '');
                                   },
-                                  child: const Icon(Icons.clear, size: 18, color: darkBrown),
+                                  child: const Icon(
+                                    Icons.clear,
+                                    size: 18,
+                                    color: darkBrown,
+                                  ),
                                 ),
                             ],
                           ),
@@ -336,7 +400,10 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                           backgroundColor: primaryRust,
                           foregroundColor: Colors.white,
                           elevation: 2,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(999),
                           ),
@@ -355,6 +422,21 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: creamInput,
+                      foregroundColor: darkBrown,
+                      side: const BorderSide(color: darkBrown, width: 1.5),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: _openActivity,
+                    icon: const Icon(Icons.receipt_long),
+                    label: const Text(
+                      'PESANAN & CHAT SAYA',
+                      style: TextStyle(fontFamily: 'Anton', letterSpacing: 0.4),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   // ── Filter Bar (Pills & Sorting) ────────────────────────
                   Container(
@@ -362,7 +444,10 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                     decoration: BoxDecoration(
                       color: creamInput,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: darkBrown.withValues(alpha: 0.3), width: 1),
+                      border: Border.all(
+                        color: darkBrown.withValues(alpha: 0.3),
+                        width: 1,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -373,7 +458,8 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                             return FilterPill(
                               label: opt['label']!,
                               isActive: _selectedSort == opt['value'],
-                              onTap: () => setState(() => _selectedSort = opt['value']!),
+                              onTap: () =>
+                                  setState(() => _selectedSort = opt['value']!),
                             );
                           }).toList(),
                         ),
@@ -385,7 +471,9 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                             return FilterPill(
                               label: cat['label']!,
                               isActive: _selectedCategory == cat['value'],
-                              onTap: () => setState(() => _selectedCategory = cat['value']!),
+                              onTap: () => setState(
+                                () => _selectedCategory = cat['value']!,
+                              ),
                             );
                           }).toList(),
                         ),
@@ -398,7 +486,9 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                               return FilterPill(
                                 label: cond['label']!,
                                 isActive: _selectedCondition == cond['value'],
-                                onTap: () => setState(() => _selectedCondition = cond['value']!),
+                                onTap: () => setState(
+                                  () => _selectedCondition = cond['value']!,
+                                ),
                               );
                             }),
                             if (_hasActiveFilter)
@@ -406,7 +496,10 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                                 onTap: _resetFilters,
                                 borderRadius: BorderRadius.circular(999),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 7,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFD32F2F),
                                     borderRadius: BorderRadius.circular(999),
@@ -452,7 +545,10 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                           icon: const Icon(Icons.refresh, size: 16),
                           label: const Text(
                             'Reset',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                     ],
@@ -466,7 +562,9 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                       decoration: BoxDecoration(
                         color: creamInput,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: darkBrown.withValues(alpha: 0.2)),
+                        border: Border.all(
+                          color: darkBrown.withValues(alpha: 0.2),
+                        ),
                       ),
                       child: const Column(
                         children: [
@@ -493,13 +591,16 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.58,
-                      ),
-                      itemCount: items.length > _displayLimit ? _displayLimit : items.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 0.58,
+                          ),
+                      itemCount: items.length > _displayLimit
+                          ? _displayLimit
+                          : items.length,
                       itemBuilder: (context, index) {
                         final item = items[index];
                         return SalingBeliCard(
@@ -564,7 +665,10 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                         ),
                         const SizedBox(width: 8),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: darkBrown,
                             borderRadius: BorderRadius.circular(999),
@@ -586,7 +690,8 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: savedItems.length,
-                        separatorBuilder: (_, index) => const SizedBox(width: 10),
+                        separatorBuilder: (_, index) =>
+                            const SizedBox(width: 10),
                         itemBuilder: (context, idx) {
                           return MiniItemCard(
                             item: savedItems[idx],
@@ -617,7 +722,8 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: recentlyViewed.length,
-                        separatorBuilder: (_, index) => const SizedBox(width: 10),
+                        separatorBuilder: (_, index) =>
+                            const SizedBox(width: 10),
                         itemBuilder: (context, idx) {
                           return MiniItemCard(
                             item: recentlyViewed[idx],
@@ -658,10 +764,12 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: children
-                .map((child) => Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: child,
-                    ))
+                .map(
+                  (child) => Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: child,
+                  ),
+                )
                 .toList(),
           ),
         ),

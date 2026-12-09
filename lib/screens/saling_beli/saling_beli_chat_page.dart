@@ -4,8 +4,13 @@ import 'package:salink_mobile/services/saling_beli_service.dart';
 
 class SalingBeliChatPage extends StatefulWidget {
   final ItemListing item;
+  final String? initialPeerId;
 
-  const SalingBeliChatPage({super.key, required this.item});
+  const SalingBeliChatPage({
+    super.key,
+    required this.item,
+    this.initialPeerId,
+  });
 
   @override
   State<SalingBeliChatPage> createState() => _SalingBeliChatPageState();
@@ -33,7 +38,7 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
   @override
   void initState() {
     super.initState();
-    _loadChats();
+    _loadChats(peerId: widget.initialPeerId);
   }
 
   @override

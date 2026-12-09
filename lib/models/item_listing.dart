@@ -173,3 +173,90 @@ class ItemOrder {
             sellerConfirmed: json['seller_confirmed'] == true,
           );
 }
+
+class ItemOrderHistory {
+  final ItemListing item;
+  final ItemOrder order;
+  final bool isBuyer;
+
+  const ItemOrderHistory({
+    required this.item,
+    required this.order,
+    required this.isBuyer,
+  });
+
+  factory ItemOrderHistory.fromJson(Map<String, dynamic> json) {
+    final item = json['item'];
+    if (item is! Map) {
+      throw const FormatException('Data barang pada riwayat tidak valid.');
+    }
+    return ItemOrderHistory(
+      item: ItemListing.fromJson(Map<String, dynamic>.from(item)),
+      order: ItemOrder.fromJson(json),
+      isBuyer: json['is_buyer'] == true,
+    );
+  }
+}
+
+class ItemChatHistory {
+  final String id;
+  final ItemListing item;
+  final String peerId;
+  final String peerUsername;
+  final bool isSeller;
+  final String lastMessage;
+
+  const ItemChatHistory({
+    required this.id,
+    required this.item,
+    required this.peerId,
+    required this.peerUsername,
+    required this.isSeller,
+    required this.lastMessage,
+  });
+
+  factory ItemChatHistory.fromJson(Map<String, dynamic> json) {
+    final item = json['item'];
+    if (item is! Map) {
+      throw const FormatException('Data barang pada chat tidak valid.');
+    }
+    return ItemChatHistory(
+      id: json['id']?.toString() ?? '',
+      item: ItemListing.fromJson(Map<String, dynamic>.from(item)),
+      peerId: json['peer_id']?.toString() ?? '',
+      peerUsername: json['peer_username']?.toString() ?? '',
+      isSeller: json['is_seller'] == true,
+      lastMessage: json['last_message']?.toString() ?? '',
+    );
+  }
+}
+
+class SalingBeliActivity {
+  final List<ItemOrderHistory> orders;
+  final List<ItemChatHistory> chats;
+
+  const SalingBeliActivity({
+    required this.orders,
+    required this.chats,
+  });
+
+  factory SalingBeliActivity.fromJson(Map<String, dynamic> json) =>
+      SalingBeliActivity(
+          orders: (json['orders'] as List<dynamic>? ?? const [])
+              .whereType<Map>()
+              .map(
+                (order) => ItemOrderHistory.fromJson(
+                  Map<String, dynamic>.from(order),
+                ),
+              )
+              .toList(),
+          chats: (json['chats'] as List<dynamic>? ?? const [])
+              .whereType<Map>()
+              .map(
+                (chat) => ItemChatHistory.fromJson(
+                  Map<String, dynamic>.from(chat),
+                ),
+              )
+              .toList(),
+      );
+}

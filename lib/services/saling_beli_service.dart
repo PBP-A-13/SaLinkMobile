@@ -31,6 +31,27 @@ class SalingBeliService {
     }
   }
 
+  Future<SalingBeliActivity> fetchMyActivity() async {
+    final token = await _authService.getToken();
+    if (token == null || token.isEmpty) {
+      throw Exception('Silakan login untuk melihat riwayat Saling Beli.');
+    }
+    final response = await http.get(
+      Uri.parse('$baseUrl/api/my-activity/'),
+      headers: {
+        'Accept': 'application/json',
+        'Authorization': 'Token $token',
+      },
+    );
+    final data = _decodeObject(response);
+    if (response.statusCode == 200) {
+      return SalingBeliActivity.fromJson(data);
+    }
+    throw Exception(
+      data['error']?.toString() ?? 'Gagal memuat riwayat Saling Beli.',
+    );
+  }
+
   /// Mengambil detail satu barang
   Future<ItemListing> fetchListingDetail(String id) async {
     final token = await _authService.getToken();
