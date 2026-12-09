@@ -146,6 +146,8 @@ GitHub Actions menjalankan analisis Flutter serta unit/widget test untuk push da
 
 Bitrise punya konfigurasi proyek di `bitrise.yml`: pull request ke `main` menjalankan verifikasi, sedangkan push ke `main` menjalankan verifikasi, build APK release, lalu mengunggah APK ke tab Artifacts Bitrise melalui Deploy to Bitrise.io. Di Bitrise, repository perlu memakai konfigurasi proyek dari berkas ini dan workflow `release_apk` perlu diaktifkan untuk push ke `main`.
 
+Untuk menjalankan build secara manual dari dashboard, pilih branch `main` dan workflow `release_apk`; APK tersedia di halaman build pada tab **Artifacts**. Jika memakai workflow dashboard `build_app`, atur **Platform** pada step Flutter Build ke **Android only** agar build tidak mencoba menandatangani aplikasi iOS.
+
 - [GitHub Actions](https://github.com/PBP-A-13/SaLinkMobile/actions)
 - [GitHub Release terbaru](https://github.com/PBP-A-13/SaLinkMobile/releases/latest)
 - [APK Bitrise — tautan instalasi publik](https://app.bitrise.io/installable-artifacts/f13b409f-2fd8-48a7-b95e-f4817b561f32/public-install-page/55d4a7109f829769ce8b6141564224e5)
