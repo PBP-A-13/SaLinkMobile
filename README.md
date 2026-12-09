@@ -49,7 +49,7 @@ Aplikasi ini dibangun menggunakan **Flutter** untuk Proyek Akhir Semester **Pemr
 
 ### BALQIS RAIHANA: Saling Beli / Preloved & Hibah (`saling_beli`)
 - Katalog barang bekas dan hibah gratis melalui HTTP request ke endpoint DRF `/saling-beli/json/`, lengkap dengan pencarian, filter kategori, filter hibah gratis, dan sorting harga.
-- Halaman detail barang (`SalingBeliDetailPage`) dengan informasi kondisi, titik COD kampus, metode payout, serta tombol Edit & Hapus khusus pemilik barang.
+- Halaman detail barang (`SalingBeliDetailPage`) dengan informasi kondisi, titik COD kampus, metode payout, tombol **Beli Sekarang / Klaim Gratis**, **Tawar Harga (Nego)**, **Hubungi Penjual** (wajib login), serta tombol **Edit & Hapus** khusus pemilik barang.
 - Formulir tambah dan edit barang (`SalingBeliFormPage`) dengan toggle hibah gratis (Rp0), validasi input, serta integrasi CRUD (`POST /saling-beli/create/`, `PATCH /saling-beli/<id>/update/`, `DELETE /saling-beli/<id>/delete/`).
 
 ### BAGAS MAHENDRA SRIKASTA: Saling Pinjam / Alat & Barang (`saling_pinjam`)
@@ -92,6 +92,8 @@ Data tidak disimpan statis di dalam aplikasi, melainkan diambil dan dikirim seca
 | Saling Beli | POST | `/saling-beli/create/` | Menambah barang baru via REST API |
 | Saling Beli | PATCH | `/saling-beli/<id>/update/` | Memperbarui data barang milik penjual |
 | Saling Beli | DELETE | `/saling-beli/<id>/delete/` | Menghapus barang milik penjual |
+| Saling Beli | POST | `/saling-beli/detail/<id>/order/` | Membuat pesanan langsung (Beli Sekarang / Klaim Hibah) |
+| Saling Beli | POST | `/saling-beli/detail/<id>/offer/` | Mengajukan penawaran harga (Nego) ke penjual |
 | Saling Pinjam | GET | `/saling-pinjam/api/items/` | Mengambil daftar barang yang dapat dipinjam |
 | Saling Pinjam | POST | `/saling-pinjam/api/items/` | Mendaftarkan barang pinjaman baru |
 | Saling Pinjam | POST | `/saling-pinjam/api/items/<id>/update/` | Memperbarui data barang pinjaman milik sendiri |
