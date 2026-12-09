@@ -219,4 +219,34 @@ class SalingBeliService {
       'message': data['error'] ?? data['message'] ?? 'Gagal mengirim pesan.',
     };
   }
+
+  /// Memperbarui tahapan transaksi COD 2-arah
+  Future<Map<String, dynamic>> updateOrderStage(
+    String orderId,
+    String stage,
+  ) async {
+    final token = await _authService.getToken();
+    final response = await http.post(
+      Uri.parse('$baseUrl/order/$orderId/update-stage/'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Token $token',
+      },
+      body: jsonEncode({'stage': stage}),
+    );
+
+    final data = jsonDecode(utf8.decode(response.bodyBytes));
+    if (response.statusCode == 200) {
+      return {
+        'success': true,
+        'message': data['message'] ?? 'Tahap transaksi diperbarui.',
+        'data': data,
+      };
+    }
+    return {
+      'success': false,
+      'message': data['error'] ?? data['message'] ?? 'Gagal memperbarui tahap transaksi.',
+    };
+  }
 }

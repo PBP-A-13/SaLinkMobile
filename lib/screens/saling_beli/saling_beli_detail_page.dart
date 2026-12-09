@@ -429,11 +429,84 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
         ),
       );
       if (res['success'] == true) {
+        final orderId = res['data']?['order_id']?.toString();
+        if (orderId != null && orderId.isNotEmpty) {
+          _showOrderTrackerSheet(orderId);
+        }
         _refreshDetail();
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showOrderTrackerSheet(String orderId) {
+    String currentStage = 'BUKTI_DIUNGGAH';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Container(
+          decoration: const BoxDecoration(
+            color: creamInput,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: darkBrown, width: 3)),
+          ),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'TRACKER TRANSAKSI COD 2-ARAH',
+                style: TextStyle(fontFamily: 'Anton', fontSize: 18, color: darkBrown),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Order ID: $orderId\nTahap saat ini: $currentStage',
+                style: const TextStyle(fontSize: 12, color: darkBrown),
+              ),
+              const SizedBox(height: 14),
+              for (final stage in [
+                ('BUKTI_DIUNGGAH', '1. Unggah Bukti / Klaim'),
+                ('DIKONFIRMASI', '2. Konfirmasi Penjual'),
+                ('JANJI_TEMU_COD', '3. Janji Temu COD Kampus'),
+                ('SELESAI', '4. Barang Diterima & Selesai'),
+                ('BATAL', 'Batalkan Pesanan'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: stage.$1 == 'BATAL'
+                          ? const Color(0xFF9C2F21)
+                          : (currentStage == stage.$1 ? const Color(0xFF2F5A12) : primaryRust),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                    ),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final res = await _apiService.updateOrderStage(orderId, stage.$1);
+                      if (mounted) {
+                        setModalState(() => currentStage = stage.$1);
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(res['message'] ?? 'Status diperbarui.')),
+                        );
+                        if (stage.$1 == 'SELESAI' || stage.$1 == 'BATAL') {
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          _refreshDetail();
+                        }
+                      }
+                    },
+                    child: Text(stage.$2, style: const TextStyle(fontFamily: 'Anton', fontSize: 12)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showOfferDialog() async {
