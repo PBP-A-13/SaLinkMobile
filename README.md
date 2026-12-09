@@ -119,7 +119,7 @@ Data tidak disimpan statis di dalam aplikasi, melainkan diambil dan dikirim seca
 - **Desain Figma:** [SaLink UI/UX Wireframe](https://www.figma.com/design/mLX7a6qFC62AiaaPumui8N/SaLink)
 - **APK (GitHub Release):** *(ditambahkan setelah rilis)*
 - **APK (Bitrise):** *(ditambahkan setelah rilis)*
-- **Video Promosi (Bonus):** *(ditambahkan jika tersedia)*
+- **Video Promosi (Bonus):** [Video Promosi SaLink (Web & Mobile)](https://youtu.be/06TC-oW_Mt8)
 
 
 ---
