@@ -143,6 +143,13 @@ class TebengStore extends ChangeNotifier {
     return List.unmodifiable(sorted);
   }
 
+  void replaceSchedules(Iterable<RideSchedule> schedules) {
+    _schedules
+      ..clear()
+      ..addAll(schedules);
+    notifyListeners();
+  }
+
   void setCurrentUser({String? username, int? userId}) {
     final normalized = username?.trim();
     if (currentUsername == normalized && currentUserId == userId) return;

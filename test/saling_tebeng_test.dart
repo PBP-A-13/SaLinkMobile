@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salink_mobile/models/tebeng.dart';
 import 'package:salink_mobile/screens/saling_tebeng/tebeng_theme.dart';
@@ -9,6 +11,7 @@ import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_form_page.dart
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_messages_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/tebeng_matching.dart';
+import 'package:salink_mobile/services/saling_tebeng_service.dart';
 
 void main() {
   setUpAll(() {
@@ -83,6 +86,44 @@ void main() {
     });
   });
 
+  test('fetchRides parses Django schedule API data', () async {
+    final client = MockClient((request) async {
+      expect(request.url.path, '/saling-nebeng/api/schedules/');
+      expect(request.headers['accept'], 'application/json');
+      return http.Response('''
+        [{
+          "id": 50,
+          "ride_offer": 10,
+          "driver": "seed_driver",
+          "vehicle": {
+            "id": 5,
+            "owner": "seed_driver",
+            "vehicle_type": "motor",
+            "brand": "Honda",
+            "model": "Vario",
+            "capacity": 2
+          },
+          "date": "2026-12-10",
+          "departure_time": "08:00:00",
+          "origin": "Stasiun UI",
+          "destination": "Fakultas Teknik",
+          "available_seats": 2,
+          "total_seats": 2,
+          "price": 0,
+          "is_active": true
+        }]
+        ''', 200);
+    });
+    addTearDown(client.close);
+
+    final schedules = await SalingTebengService(client: client).fetchRides();
+
+    expect(schedules, hasLength(1));
+    expect(schedules.single.driverUsername, 'seed_driver');
+    expect(schedules.single.vehicle?.model, 'Vario');
+    expect(schedules.single.origin, 'Stasiun UI');
+  });
+
   group('Saling Tebeng screens', () {
     testWidgets('SalingTebengPage renders search filters and ride cards', (
       WidgetTester tester,
@@ -91,7 +132,9 @@ void main() {
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      await tester.pumpWidget(const MaterialApp(home: SalingTebengPage()));
+      await tester.pumpWidget(
+        MaterialApp(home: SalingTebengPage(service: _OfflineTebengService())),
+      );
       await tester.pump();
 
       expect(find.text('SaLink - Nebeng'), findsOneWidget);
@@ -171,4 +214,9 @@ void main() {
       'Silakan login untuk bergabung ke tebengan.',
     );
   });
+}
+
+class _OfflineTebengService extends SalingTebengService {
+  @override
+  Future<List<RideSchedule>> fetchRides() async => dummyRideSchedules;
 }

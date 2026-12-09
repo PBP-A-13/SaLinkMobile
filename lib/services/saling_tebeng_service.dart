@@ -1,12 +1,19 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:salink_mobile/models/tebeng.dart';
 import 'package:salink_mobile/services/auth_service.dart';
 
 class SalingTebengService {
-  static const String baseUrl =
-      'https://muhammad-hasbi52-salink.pws.cs.ui.ac.id/saling-tebeng';
+  SalingTebengService({this.client});
 
+  static const String baseUrl = String.fromEnvironment(
+    'SALING_TEBENG_BASE_URL',
+    defaultValue:
+        'https://muhammad-hasbi52-salink.pws.cs.ui.ac.id/saling-nebeng',
+  );
+
+  final http.Client? client;
   final AuthService _authService = AuthService();
 
   Future<Map<String, String>> _headers({bool json = false}) async {
@@ -63,25 +70,33 @@ class SalingTebengService {
     }
   }
 
-  /// Mengambil halaman daftar tebengan beserta filter pencarian Django.
-  ///
-  /// View Django merender HTML, sehingga response dikembalikan apa adanya.
-  Future<http.Response> fetchRides({
-    String origin = '',
-    String destination = '',
-    String time = '',
-    DateTime? date,
-  }) async {
-    final queryParameters = <String, String>{
-      if (origin.isNotEmpty) 'asal': origin,
-      if (destination.isNotEmpty) 'tujuan': destination,
-      if (time.isNotEmpty) 'jam': time,
-      if (date != null) 'tanggal': _date(date),
-    };
-    return http.get(
-      _uri('nebeng/', queryParameters),
-      headers: await _headers(),
-    );
+  /// Mengambil jadwal aktif dari API JSON Django.
+  Future<List<RideSchedule>> fetchRides() async {
+    final uri = _uri('api/schedules/');
+    const headers = {'Accept': 'application/json'};
+    final response =
+        await (client?.get(uri, headers: headers) ??
+            http.get(uri, headers: headers));
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Gagal memuat jadwal tebengan (HTTP ${response.statusCode}).',
+      );
+    }
+
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final rows = decoded is List
+        ? decoded
+        : decoded is Map<String, dynamic> && decoded['results'] is List
+        ? decoded['results'] as List
+        : throw const FormatException(
+            'Format respons jadwal tebengan tidak valid.',
+          );
+    return rows.map((row) {
+      if (row is! Map<String, dynamic>) {
+        throw const FormatException('Data jadwal tebengan tidak valid.');
+      }
+      return RideSchedule.fromJson(row);
+    }).toList();
   }
 
   /// Membuat tawaran dan jadwal sesuai field `tawarkan_tebengan` di Django.

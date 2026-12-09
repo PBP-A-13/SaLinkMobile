@@ -127,6 +127,7 @@ Service mobile yang digunakan sekarang mencakup route halaman/form lama dan rout
 
 | Method | Path | Respons / kegunaan |
 | --- | --- | --- |
+| GET | `/saling-nebeng/api/schedules/` | Mengambil jadwal tebengan aktif dalam format JSON |
 | GET | `/saling-nebeng/nebeng/` | Halaman daftar perjalanan; menerima filter `asal`, `tujuan`, `jam`, dan `tanggal` |
 | POST | `/saling-nebeng/nebeng/tawarkan/` | Mengirim form tawaran dan jadwal |
 | POST | `/saling-nebeng/nebeng/jadwal/<id>/batal/` | Membatalkan jadwal yang ditawarkan |

@@ -14,7 +14,9 @@ import 'package:salink_mobile/widgets/left_drawer.dart';
 
 /// Halaman utama "Cari Nebeng" sesuai `saling_tebeng.html`.
 class SalingTebengPage extends StatefulWidget {
-  const SalingTebengPage({super.key});
+  const SalingTebengPage({super.key, this.service});
+
+  final SalingTebengService? service;
 
   @override
   State<SalingTebengPage> createState() => _SalingTebengPageState();
@@ -22,7 +24,8 @@ class SalingTebengPage extends StatefulWidget {
 
 class _SalingTebengPageState extends State<SalingTebengPage> {
   final TebengStore _store = TebengStore.instance;
-  final SalingTebengService _service = SalingTebengService();
+  late final SalingTebengService _service =
+      widget.service ?? SalingTebengService();
   final AuthService _authService = AuthService();
 
   String _selectedAsal = '';
@@ -123,14 +126,14 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
   Future<void> _syncRides() async {
     setState(() => _isSyncing = true);
     try {
-      await _service.fetchRides(
-        origin: _selectedAsal,
-        destination: _selectedTujuan,
-        time: _selectedJam,
-        date: _hasCustomDate ? _selectedDate : null,
-      );
-    } catch (_) {
-      // Backend Django masih merender HTML / mungkin offline; tetap gunakan store lokal.
+      final schedules = await _service.fetchRides();
+      _store.replaceSchedules(schedules);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat jadwal tebengan: $error')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isSyncing = false);
     }

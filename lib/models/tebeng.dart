@@ -368,8 +368,25 @@ class RideSchedule {
 
   factory RideSchedule.fromJson(Map<String, dynamic> json) {
     final offerRaw = json['ride_offer'];
+    final vehicleRaw = json['vehicle'];
+    final parsedVehicle = vehicleRaw is Map<String, dynamic>
+        ? Vehicle.fromJson(vehicleRaw)
+        : null;
     final parsedOffer = offerRaw is Map<String, dynamic>
         ? RideOffer.fromJson(offerRaw)
+        : offerRaw != null || json['driver'] != null
+        ? RideOffer(
+            id: _parseInt(offerRaw ?? json['ride_offer_id']),
+            driverUsername: _parseUsername(
+              json['driver_username'] ?? json['driver'],
+              'Mahasiswa UI',
+            ),
+            vehicleId:
+                _parseNullableInt(json['vehicle_id'] ?? vehicleRaw) ??
+                parsedVehicle?.id,
+            vehicle: parsedVehicle,
+            createdAt: _parseDateTime(json['created_at']),
+          )
         : null;
 
     return RideSchedule(
