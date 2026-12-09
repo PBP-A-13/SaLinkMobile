@@ -15,6 +15,7 @@ class TebengNavBar extends StatelessWidget {
   final VoidCallback onBookingsTap;
   final VoidCallback onMessagesTap;
   final VoidCallback onOfferTap;
+  final bool isAuthenticated;
 
   const TebengNavBar({
     super.key,
@@ -23,6 +24,7 @@ class TebengNavBar extends StatelessWidget {
     required this.onBookingsTap,
     required this.onMessagesTap,
     required this.onOfferTap,
+    this.isAuthenticated = true,
   });
 
   @override
@@ -46,25 +48,27 @@ class TebengNavBar extends StatelessWidget {
               isActive: activeSection == TebengSection.cariNebeng,
               onTap: onCariTap,
             ),
-            const SizedBox(width: 8),
-            _NavPill(
-              icon: Icons.event_available_outlined,
-              label: 'Tebengan Saya',
-              isActive: activeSection == TebengSection.tebenganSaya,
-              onTap: onBookingsTap,
-            ),
-            const SizedBox(width: 8),
-            _NavPill(
-              icon: Icons.chat_bubble_outline,
-              label: 'Pesan',
-              isActive: activeSection == TebengSection.pesan,
-              onTap: onMessagesTap,
-            ),
-            const SizedBox(width: 8),
-            _OfferCtaPill(
-              isActive: activeSection == TebengSection.tawarkan,
-              onTap: onOfferTap,
-            ),
+            if (isAuthenticated) ...[
+              const SizedBox(width: 8),
+              _NavPill(
+                icon: Icons.event_available_outlined,
+                label: 'Tebengan Saya',
+                isActive: activeSection == TebengSection.tebenganSaya,
+                onTap: onBookingsTap,
+              ),
+              const SizedBox(width: 8),
+              _NavPill(
+                icon: Icons.chat_bubble_outline,
+                label: 'Pesan',
+                isActive: activeSection == TebengSection.pesan,
+                onTap: onMessagesTap,
+              ),
+              const SizedBox(width: 8),
+              _OfferCtaPill(
+                isActive: activeSection == TebengSection.tawarkan,
+                onTap: onOfferTap,
+              ),
+            ],
           ],
         ),
       ),

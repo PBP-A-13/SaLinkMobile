@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:salink_mobile/models/tebeng.dart';
+import 'package:salink_mobile/screens/saling_tebeng/tebeng_theme.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_bookings_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_chat_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_form_page.dart';
@@ -9,6 +11,10 @@ import 'package:salink_mobile/screens/saling_tebeng/saling_tebeng_page.dart';
 import 'package:salink_mobile/screens/saling_tebeng/tebeng_matching.dart';
 
 void main() {
+  setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('Tebeng matching logic', () {
     test('evaluateTebengMatch detects Searah within 30 minutes', () {
       final today = DateTime(2026, 12, 7);
@@ -91,9 +97,9 @@ void main() {
       expect(find.text('SaLink - Nebeng'), findsOneWidget);
       expect(find.text('CARI TEBENGAN'), findsOneWidget);
       expect(find.text('Cari Nebeng'), findsOneWidget);
-      expect(find.text('Tebengan Saya'), findsOneWidget);
-      expect(find.text('Pesan'), findsOneWidget);
-      expect(find.text('Tawarkan Tebengan'), findsOneWidget);
+      expect(find.text('Tebengan Saya'), findsNothing);
+      expect(find.text('Pesan'), findsNothing);
+      expect(find.text('Tawarkan Tebengan'), findsNothing);
     });
 
     testWidgets('SalingTebengFormPage renders vehicle and weekly schedule', (
@@ -110,6 +116,13 @@ void main() {
       expect(find.text('KENDARAAN'), findsOneWidget);
       expect(find.text('JADWAL MINGGUAN'), findsOneWidget);
       expect(find.text('SIMPAN TAWARAN'), findsOneWidget);
+
+      await tester.tap(find.text('SIMPAN TAWARAN'));
+      await tester.pump();
+      expect(
+        find.text('Silakan login untuk menawarkan tebengan.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('SalingTebengBookingsPage, MessagesPage, and ChatPage render', (
@@ -141,7 +154,21 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Pesan Nebeng'), findsOneWidget);
-      expect(find.text('Kirim'), findsOneWidget);
+      expect(
+        find.text('Silakan login untuk melihat dan menggunakan chat tebengan.'),
+        findsOneWidget,
+      );
+      expect(find.text('Kirim'), findsNothing);
     });
+  });
+
+  test('anonymous users cannot join a tebengan in the local store', () {
+    final store = TebengStore.instance..setCurrentUser();
+    final schedule = dummyRideSchedules.first;
+
+    expect(
+      store.joinRide(schedule: schedule, rideDate: schedule.date),
+      'Silakan login untuk bergabung ke tebengan.',
+    );
   });
 }

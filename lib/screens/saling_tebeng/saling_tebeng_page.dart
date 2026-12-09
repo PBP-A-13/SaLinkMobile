@@ -31,6 +31,7 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
   DateTime _selectedDate = TebengTheme.dateOnly(DateTime.now());
   bool _hasCustomDate = false;
   bool _isSyncing = false;
+  bool _isAuthenticated = false;
 
   bool get _searched =>
       _selectedAsal.isNotEmpty ||
@@ -64,18 +65,59 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
   Future<void> _loadCurrentUser() async {
     try {
       final token = await _authService.getToken();
-      if (token == null || token.isEmpty) return;
+      final authenticated = token != null && token.isNotEmpty;
+      if (!mounted) return;
+      if (!authenticated) {
+        _store.setCurrentUser();
+        setState(() => _isAuthenticated = false);
+        return;
+      }
       final profile = await _authService.getProfile();
       final user = profile['user'] is Map<String, dynamic>
           ? profile['user'] as Map<String, dynamic>
           : profile;
+      final username = user['username']?.toString();
       _store.setCurrentUser(
-        username: user['username']?.toString(),
+        username: username,
         userId: user['id'] is int ? user['id'] as int : null,
       );
+      if (mounted) {
+        setState(() => _isAuthenticated = username?.isNotEmpty == true);
+      }
     } catch (_) {
-      // Abaikan jika user belum login atau offline.
+      _store.setCurrentUser();
+      if (mounted) setState(() => _isAuthenticated = false);
     }
+  }
+
+  Future<bool> _requireAccount() async {
+    final token = await _authService.getToken();
+    final authenticated = token != null && token.isNotEmpty;
+    if (!mounted) return false;
+    if (!authenticated) {
+      setState(() => _isAuthenticated = false);
+      _store.setCurrentUser();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Silakan login untuk menggunakan fitur ini.'),
+        ),
+      );
+      return false;
+    }
+    if (!_isAuthenticated ||
+        _store.currentUsername == null ||
+        _store.currentUsername!.isEmpty) {
+      await _loadCurrentUser();
+    }
+    if (!mounted) return false;
+    if (!_isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Tidak dapat memverifikasi akun. Silakan coba lagi.'),
+        ),
+      );
+    }
+    return _isAuthenticated;
   }
 
   Future<void> _syncRides() async {
@@ -125,6 +167,8 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
   }
 
   Future<void> _openOfferForm() async {
+    if (!await _requireAccount()) return;
+    if (!mounted) return;
     final success = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => const SalingTebengFormPage()),
@@ -137,21 +181,27 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
     }
   }
 
-  void _openBookings() {
+  Future<void> _openBookings() async {
+    if (!await _requireAccount()) return;
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const SalingTebengBookingsPage()),
     );
   }
 
-  void _openMessages() {
+  Future<void> _openMessages() async {
+    if (!await _requireAccount()) return;
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const SalingTebengMessagesPage()),
     );
   }
 
-  void _openChat(TebengSearchResult result) {
+  Future<void> _openChat(TebengSearchResult result) async {
+    if (!await _requireAccount()) return;
+    if (!mounted) return;
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -164,6 +214,8 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
   }
 
   Future<void> _showJoinDialog(TebengSearchResult result) async {
+    if (!await _requireAccount()) return;
+    if (!mounted) return;
     var seats = 1;
     final maxSeats = result.availableSeats.clamp(1, 8);
     final confirmed = await showModalBottomSheet<bool>(
@@ -267,6 +319,8 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
     );
 
     if (confirmed != true || !mounted) return;
+    if (!await _requireAccount()) return;
+    if (!mounted) return;
 
     try {
       await _service.joinRide(
@@ -343,16 +397,18 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Tebengan Saya',
-            onPressed: _openBookings,
-            icon: const Icon(Icons.event_available_outlined),
-          ),
-          IconButton(
-            tooltip: 'Pesan Nebeng',
-            onPressed: _openMessages,
-            icon: const Icon(Icons.chat_bubble_outline),
-          ),
+          if (_isAuthenticated) ...[
+            IconButton(
+              tooltip: 'Tebengan Saya',
+              onPressed: _openBookings,
+              icon: const Icon(Icons.event_available_outlined),
+            ),
+            IconButton(
+              tooltip: 'Pesan Nebeng',
+              onPressed: _openMessages,
+              icon: const Icon(Icons.chat_bubble_outline),
+            ),
+          ],
           IconButton(
             tooltip: 'Segarkan',
             onPressed: _isSyncing ? null : _syncRides,
@@ -368,6 +424,7 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
             onBookingsTap: _openBookings,
             onMessagesTap: _openMessages,
             onOfferTap: _openOfferForm,
+            isAuthenticated: _isAuthenticated,
           ),
           Expanded(
             child: RefreshIndicator(
@@ -411,6 +468,7 @@ class _SalingTebengPageState extends State<SalingTebengPage> {
                         child: TebengRideCard(
                           result: result,
                           searched: _searched,
+                          showActions: _isAuthenticated,
                           onJoinTap: () => _showJoinDialog(result),
                           onChatTap: () => _openChat(result),
                         ),

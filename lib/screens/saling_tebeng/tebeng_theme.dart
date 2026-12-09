@@ -123,9 +123,9 @@ class TebengTheme {
 /// dalam mode offline/dummy.
 class TebengStore extends ChangeNotifier {
   TebengStore._internal()
-      : _schedules = List<RideSchedule>.from(dummyRideSchedules),
-        _bookings = List<RideBooking>.from(dummyRideBookings),
-        _conversations = List<RideConversation>.from(dummyRideConversations);
+    : _schedules = List<RideSchedule>.from(dummyRideSchedules),
+      _bookings = List<RideBooking>.from(dummyRideBookings),
+      _conversations = List<RideConversation>.from(dummyRideConversations);
 
   static final TebengStore instance = TebengStore._internal();
 
@@ -193,8 +193,8 @@ class TebengStore extends ChangeNotifier {
   }) {
     final driverName =
         (currentUsername != null && currentUsername!.isNotEmpty)
-            ? currentUsername!
-            : 'mahasiswa_ui';
+        ? currentUsername!
+        : 'mahasiswa_ui';
     final nextVehicleId = _schedules.length + 100;
     final vehicle = Vehicle(
       id: nextVehicleId,
@@ -303,6 +303,9 @@ class TebengStore extends ChangeNotifier {
     required DateTime rideDate,
     int seats = 1,
   }) {
+    if (currentUsername == null || currentUsername!.isEmpty) {
+      return 'Silakan login untuk bergabung ke tebengan.';
+    }
     final username = (currentUsername != null && currentUsername!.isNotEmpty)
         ? currentUsername!
         : 'saya';

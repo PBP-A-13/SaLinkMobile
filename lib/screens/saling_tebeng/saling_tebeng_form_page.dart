@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/tebeng.dart';
 import 'package:salink_mobile/screens/saling_tebeng/tebeng_theme.dart';
+import 'package:salink_mobile/services/auth_service.dart';
 import 'package:salink_mobile/services/saling_tebeng_service.dart';
 import 'package:salink_mobile/theme/salink_colors.dart';
 
@@ -162,6 +163,11 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
   }
 
   Future<void> _submitForm() async {
+    final token = await AuthService().getToken();
+    if (token == null || token.isEmpty) {
+      _showMessage('Silakan login untuk menawarkan tebengan.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     if (_schedules.isEmpty && !_hasAnyExistingThisWeek) {
       _showMessage('Tambahkan minimal satu jadwal sebelum menyimpan.');
@@ -358,12 +364,12 @@ class _SalingTebengFormPageState extends State<SalingTebengFormPage> {
                   onChanged: _isLoading
                       ? null
                       : (value) => setState(() {
-                            _vehicleType = value;
-                            final cap = int.tryParse(_capacity ?? '');
-                            if (cap != null && cap > _maxCapacity) {
-                              _capacity = null;
-                            }
-                          }),
+                          _vehicleType = value;
+                          final cap = int.tryParse(_capacity ?? '');
+                          if (cap != null && cap > _maxCapacity) {
+                            _capacity = null;
+                          }
+                        }),
                 ),
               ),
               const SizedBox(width: 12),

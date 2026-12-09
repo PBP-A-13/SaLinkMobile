@@ -8,6 +8,7 @@ class TebengRideCard extends StatelessWidget {
   final bool searched;
   final VoidCallback? onJoinTap;
   final VoidCallback? onChatTap;
+  final bool showActions;
 
   const TebengRideCard({
     super.key,
@@ -15,6 +16,7 @@ class TebengRideCard extends StatelessWidget {
     required this.searched,
     this.onJoinTap,
     this.onChatTap,
+    this.showActions = true,
   });
 
   @override
@@ -204,31 +206,32 @@ class TebengRideCard extends StatelessWidget {
           const SizedBox(height: 12),
 
           // Baris tombol aksi (.ride-card__actions)
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              if (result.isOwnOffer)
-                _StatusPill(label: 'Tawaran Anda')
-              else if (result.alreadyBooked)
-                _StatusPill(label: 'Sudah Bergabung')
-              else if (result.availableSeats <= 0)
-                _StatusPill(label: 'Kursi Penuh')
-              else
-                ElevatedButton(
-                  onPressed: onJoinTap,
-                  style: TebengTheme.whitePillButtonStyle(),
-                  child: const Text('Gabung Nebeng'),
-                ),
-              if (!result.isOwnOffer)
-                ElevatedButton(
-                  onPressed: onChatTap,
-                  style: TebengTheme.whitePillButtonStyle(),
-                  child: const Text('Chat'),
-                ),
-            ],
-          ),
+          if (showActions)
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (result.isOwnOffer)
+                  _StatusPill(label: 'Tawaran Anda')
+                else if (result.alreadyBooked)
+                  _StatusPill(label: 'Sudah Bergabung')
+                else if (result.availableSeats <= 0)
+                  _StatusPill(label: 'Kursi Penuh')
+                else
+                  ElevatedButton(
+                    onPressed: onJoinTap,
+                    style: TebengTheme.whitePillButtonStyle(),
+                    child: const Text('Gabung Nebeng'),
+                  ),
+                if (!result.isOwnOffer)
+                  ElevatedButton(
+                    onPressed: onChatTap,
+                    style: TebengTheme.whitePillButtonStyle(),
+                    child: const Text('Chat'),
+                  ),
+              ],
+            ),
         ],
       ),
     );

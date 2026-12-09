@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:salink_mobile/models/tebeng.dart';
 import 'package:salink_mobile/screens/saling_tebeng/tebeng_theme.dart';
+import 'package:salink_mobile/services/auth_service.dart';
 import 'package:salink_mobile/services/saling_tebeng_service.dart';
 
 /// Halaman chat antara driver dan penumpang sesuai `ride_chat.html`.
@@ -36,6 +37,7 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
   bool _isLoading = true;
   bool _isSending = false;
   bool _isJoining = false;
+  bool _isAuthenticated = false;
   String? _errorMessage;
 
   late RideConversation _activeConversation;
@@ -50,12 +52,7 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
   void initState() {
     super.initState();
     _store.addListener(_onStoreChanged);
-    _initConversation();
-    _loadMessages();
-    _pollingTimer = Timer.periodic(
-      const Duration(seconds: 4),
-      (_) => _loadMessages(silent: true),
-    );
+    _initialize();
   }
 
   @override
@@ -69,6 +66,24 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
 
   void _onStoreChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _initialize() async {
+    final token = await AuthService().getToken();
+    if (token == null || token.isEmpty) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _isAuthenticated = true);
+    _initConversation();
+    await _loadMessages();
+    if (mounted) {
+      _pollingTimer = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => _loadMessages(silent: true),
+      );
+    }
   }
 
   void _initConversation() {
@@ -135,6 +150,13 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
   }
 
   Future<void> _sendMessage() async {
+    final token = await AuthService().getToken();
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        setState(() => _errorMessage = 'Silakan login untuk menggunakan chat.');
+      }
+      return;
+    }
     final text = _messageController.text.trim();
     if (text.isEmpty || _isSending) return;
     if (text.length > 2000) {
@@ -175,6 +197,15 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
   }
 
   Future<void> _joinFromChat() async {
+    final token = await AuthService().getToken();
+    if (token == null || token.isEmpty) {
+      if (mounted) {
+        setState(
+          () => _errorMessage = 'Silakan login untuk bergabung ke tebengan.',
+        );
+      }
+      return;
+    }
     if (_isJoining) return;
     setState(() => _isJoining = true);
     try {
@@ -231,7 +262,9 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
     final alreadyBooked =
         _store.isBookedByCurrentUser(widget.schedule.id, widget.rideDate);
     final threads = _store.conversationsForSchedule(widget.schedule.id);
-    final messages = _displayedMessages;
+    final messages = _isAuthenticated
+        ? _displayedMessages
+        : const <RideChatMessage>[];
 
     return Scaffold(
       backgroundColor: TebengTheme.lightButter,
@@ -255,171 +288,185 @@ class _SalingTebengChatPageState extends State<SalingTebengChatPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          // Header info rute & jadwal (.ride-chat__header + .ride-chat__schedule)
-          Container(
-            width: double.infinity,
-            margin: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-            padding: const EdgeInsets.all(14),
-            decoration: TebengTheme.flatCard(
-              color: TebengTheme.cream,
-              radius: 16,
-              shadowOffset: const Offset(3, 3),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${widget.schedule.origin} → ${widget.schedule.destination}',
-                  style: const TextStyle(
-                    fontFamily: 'Anton',
-                    fontSize: 16,
+      body: !_isAuthenticated
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Silakan login untuk melihat dan menggunakan chat tebengan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
                     color: TebengTheme.darkBrown,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$weekday ${TebengTheme.formatDateShort(widget.rideDate)} · ${widget.schedule.formattedDepartureTime}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: TebengTheme.mutedBrown,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 10),
-                if (_isDriver)
-                  _buildDriverThreadBar(threads)
-                else
-                  _buildPassengerScheduleBar(availableSeats, alreadyBooked),
-              ],
-            ),
-          ),
-
-          // Daftar bubble pesan (.ride-chat__messages)
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 14),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: TebengTheme.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: TebengTheme.darkBrown, width: 2),
               ),
-              child: _isLoading
-                  ? const Center(
-                      child: Text(
-                        'Memuat pesan...',
-                        style: TextStyle(color: TebengTheme.mutedBrown),
-                      ),
-                    )
-                  : messages.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Belum ada pesan. Mulai percakapan!',
-                            style: TextStyle(color: TebengTheme.mutedBrown),
-                          ),
-                        )
-                      : ListView.separated(
-                          controller: _scrollController,
-                          itemCount: messages.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) =>
-                              _ChatBubble(message: messages[index]),
-                        ),
-            ),
-          ),
-
-          if (_errorMessage != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-              child: Text(
-                _errorMessage!,
-                style: const TextStyle(
-                  color: TebengTheme.errorRed,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-
-          // Input pesan (.ride-chat__form)
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      maxLength: 2000,
-                      buildCounter: (
-                        _, {
-                        required currentLength,
-                        required isFocused,
-                        maxLength,
-                      }) =>
-                          null,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _sendMessage(),
-                      decoration: InputDecoration(
-                        hintText: 'Tulis pesan...',
-                        hintStyle: const TextStyle(color: TebengTheme.mutedBrown),
-                        filled: true,
-                        fillColor: TebengTheme.white,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: const BorderSide(
-                            color: TebengTheme.darkBrown,
-                            width: 2,
-                          ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: const BorderSide(
-                            color: TebengTheme.darkBrown,
-                            width: 2,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(999),
-                          borderSide: const BorderSide(
-                            color: TebengTheme.primaryRust,
-                            width: 2,
-                          ),
-                        ),
-                      ),
-                    ),
+            )
+          : Column(
+              children: [
+                // Header info rute & jadwal (.ride-chat__header + .ride-chat__schedule)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                  padding: const EdgeInsets.all(14),
+                  decoration: TebengTheme.flatCard(
+                    color: TebengTheme.cream,
+                    radius: 16,
+                    shadowOffset: const Offset(3, 3),
                   ),
-                  const SizedBox(width: 10),
-                  ElevatedButton(
-                    onPressed: _isSending ? null : _sendMessage,
-                    style: TebengTheme.whitePillButtonStyle(
-                      backgroundColor: TebengTheme.accentYellow,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${widget.schedule.origin} → ${widget.schedule.destination}',
+                        style: const TextStyle(
+                          fontFamily: 'Anton',
+                          fontSize: 16,
+                          color: TebengTheme.darkBrown,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$weekday ${TebengTheme.formatDateShort(widget.rideDate)} · ${widget.schedule.formattedDepartureTime}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: TebengTheme.mutedBrown,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      if (_isDriver)
+                        _buildDriverThreadBar(threads)
+                      else
+                  _buildPassengerScheduleBar(availableSeats, alreadyBooked),
+                    ],
+                  ),
+                ),
+
+                // Daftar bubble pesan (.ride-chat__messages)
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: TebengTheme.white,
+                      borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: TebengTheme.darkBrown, width: 2),
                     ),
-                    child: _isSending
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: TebengTheme.darkBrown,
+                    child: _isLoading
+                        ? const Center(
+                            child: Text(
+                              'Memuat pesan...',
+                              style: TextStyle(color: TebengTheme.mutedBrown),
                             ),
                           )
-                        : const Text('Kirim'),
+                        : messages.isEmpty
+                        ? const Center(
+                            child: Text(
+                              'Belum ada pesan. Mulai percakapan!',
+                              style: TextStyle(color: TebengTheme.mutedBrown),
+                            ),
+                          )
+                        : ListView.separated(
+                            controller: _scrollController,
+                            itemCount: messages.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) =>
+                                _ChatBubble(message: messages[index]),
+                          ),
                   ),
-                ],
-              ),
+                ),
+
+                if (_errorMessage != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    child: Text(
+                      _errorMessage!,
+                      style: const TextStyle(
+                        color: TebengTheme.errorRed,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+
+                // Input pesan (.ride-chat__form)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _messageController,
+                            maxLength: 2000,
+                            buildCounter: (
+                              _, {
+                              required currentLength,
+                              required isFocused,
+                              maxLength,
+                      }) =>
+                          null,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _sendMessage(),
+                            decoration: InputDecoration(
+                              hintText: 'Tulis pesan...',
+                        hintStyle: const TextStyle(color: TebengTheme.mutedBrown),
+                              filled: true,
+                              fillColor: TebengTheme.white,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(999),
+                                borderSide: const BorderSide(
+                                  color: TebengTheme.darkBrown,
+                                  width: 2,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(999),
+                                borderSide: const BorderSide(
+                                  color: TebengTheme.darkBrown,
+                                  width: 2,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(999),
+                                borderSide: const BorderSide(
+                                  color: TebengTheme.primaryRust,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        ElevatedButton(
+                          onPressed: _isSending ? null : _sendMessage,
+                          style: TebengTheme.whitePillButtonStyle(
+                            backgroundColor: TebengTheme.accentYellow,
+                          ),
+                          child: _isSending
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: TebengTheme.darkBrown,
+                                  ),
+                                )
+                              : const Text('Kirim'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -534,8 +581,8 @@ class _ChatBubble extends StatelessWidget {
     final timeLabel = message.createdAtDisplay.isNotEmpty
         ? message.createdAtDisplay
         : (message.createdAt != null
-            ? TebengTheme.formatDateTimeShort(message.createdAt!)
-            : '');
+              ? TebengTheme.formatDateTimeShort(message.createdAt!)
+              : '');
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
