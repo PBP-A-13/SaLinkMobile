@@ -383,45 +383,37 @@ class _MyHomePageState extends State<MyHomePage> {
                                 );
                               }
 
-                              final catalogColumns = isMobile
-                                  ? 2
-                                  : (isTablet ? 3 : 4);
+                              final catalogCardWidth = isMobile
+                                  ? 250.0
+                                  : (isTablet ? 260.0 : 280.0);
 
-                              final contentWidth =
-                                  (screenWidth -
-                                          horizontalPadding * 2)
-                                      .clamp(280.0, 1080.0);
+                              final catalogCardHeight = catalogCardWidth * 0.88 + 135;
 
-                              final itemWidth =
-                                  (contentWidth -
-                                      (catalogColumns - 1) * 12) /
-                                  catalogColumns;
+                              return SizedBox(
+                                height: catalogCardHeight,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.only(
+                                    right: 8,
+                                    bottom: 8,
+                                  ),
+                                  itemCount: items.length,
+                                  separatorBuilder: (context, index) =>
+                                      const SizedBox(width: 14),
+                                  itemBuilder: (context, index) {
+                                    final item = items[index];
 
-                              return GridView.builder(
-                                shrinkWrap: true,
-                                physics:
-                                    const NeverScrollableScrollPhysics(),
-                                itemCount: items.length,
-
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: catalogColumns,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 16,
-                                  mainAxisExtent:
-                                      itemWidth * 0.88 + 135,
+                                    return SizedBox(
+                                      width: catalogCardWidth,
+                                      child: SalingBeliCard(
+                                        item: item,
+                                        onTap: () => _openItemDetail(item),
+                                        onChatTap: () => _openItemDetail(item),
+                                      ),
+                                    );
+                                  },
                                 ),
-
-                                itemBuilder: (context, index) {
-                                  final item = items[index];
-
-                                  return SalingBeliCard(
-                                    item: item,
-                                    onTap: () => _openItemDetail(item),
-                                    onChatTap: () =>
-                                        _openItemDetail(item),
-                                  );
-                                },
                               );
                             },
                           ),
