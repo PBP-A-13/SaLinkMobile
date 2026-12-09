@@ -66,7 +66,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
     });
   }
 
-  Future<void> _refreshDetail() async {
+  Future<bool> _refreshDetail() async {
     try {
       final updated = await _apiService.fetchListingDetail(_item.id);
       if (mounted) {
@@ -74,14 +74,29 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
           _item = updated;
         });
       }
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   bool get _isOwner =>
-      (_currentUserId != null && _item.userId != null && _currentUserId == _item.userId) ||
+      (_currentUserId != null &&
+          _item.userId != null &&
+          _currentUserId == _item.userId) ||
       (_currentUsername != null &&
           _item.sellerUsername != null &&
-          _currentUsername!.toLowerCase() == _item.sellerUsername!.toLowerCase());
+          _currentUsername!.toLowerCase() ==
+              _item.sellerUsername!.toLowerCase());
+
+  bool _isCurrentUser(int? userId, String username) {
+    if (_currentUserId != null && userId != null) {
+      return _currentUserId == userId;
+    }
+    return _currentUsername != null &&
+        username.isNotEmpty &&
+        _currentUsername!.toLowerCase() == username.toLowerCase();
+  }
 
   bool get _canPurchase =>
       !_isOwner &&
@@ -598,10 +613,32 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
       );
       if (res['success'] == true) {
         final orderId = res['data']?['order_id']?.toString();
-        await _refreshDetail();
+        final refreshed = await _refreshDetail();
         if (orderId != null && orderId.isNotEmpty && mounted) {
           final order = _findOrder(orderId);
-          if (order != null) _showOrderTrackerSheet(order);
+          if (order != null) {
+            _showOrderTrackerSheet(order);
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  refreshed
+                      ? 'Pesanan dibuat, tetapi belum muncul di detail. Muat ulang halaman untuk membuka tracker.'
+                      : 'Pesanan dibuat, tetapi detail gagal dimuat. Coba muat ulang untuk membuka tracker.',
+                ),
+                backgroundColor: const Color(0xFF9C2F21),
+              ),
+            );
+          }
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Pesanan berhasil dibuat, tetapi ID pesanan tidak diterima. Buka Pesanan & Chat Saya untuk melanjutkan.',
+              ),
+              backgroundColor: Color(0xFF9C2F21),
+            ),
+          );
         }
       }
     } catch (e) {
@@ -633,10 +670,23 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final isBuyer =
-              _currentUserId != null && _currentUserId == order.buyerId;
-          final isSeller =
-              _currentUserId != null && _currentUserId == order.sellerId;
+          final isBuyer = _isCurrentUser(order.buyerId, order.buyerUsername);
+          final isSeller = _isCurrentUser(order.sellerId, order.sellerUsername);
+          String? guidance;
+          if (order.stage == 'MENUNGGU_TRANSFER') {
+            guidance = isBuyer
+                ? 'Transfer dilakukan langsung melalui bank/e-wallet ke rekening penjual. '
+                      'Setelah dana benar-benar terkirim, konfirmasi di bawah dan isi nomor referensi.'
+                : 'Menunggu pembeli mentransfer dana. Jangan konfirmasi sebelum uang benar-benar masuk.';
+          } else if (order.stage == 'BUKTI_DIUNGGAH') {
+            guidance = isSeller
+                ? 'Periksa mutasi rekening terlebih dahulu. Konfirmasi dana hanya jika pembayaran sudah masuk.'
+                : 'Catatan transfer sudah dikirim. Tunggu penjual memeriksa dana masuk.';
+          } else if (order.stage == 'DIKONFIRMASI') {
+            guidance = 'Dana sudah dikonfirmasi. Sepakati waktu dan titik temu COD, lalu atur jadwal di bawah.';
+          } else if (order.stage == 'JANJI_TEMU_COD') {
+            guidance = 'Temui lawan transaksi sesuai jadwal. Setelah barang diserahterima, kedua pihak konfirmasi selesai.';
+          }
           final actions = <(String, String, String)>[];
 
           if (order.stage == 'MENUNGGU_TRANSFER') {
@@ -651,7 +701,11 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
             }
             actions.add(('BATAL', 'Batalkan Pesanan', 'cancel'));
           } else if (order.stage == 'BUKTI_DIUNGGAH' && isSeller) {
-            actions.add(('DIKONFIRMASI', 'Konfirmasi Dana Masuk', ''));
+            actions.add((
+              'DIKONFIRMASI',
+              'Konfirmasi Dana Masuk',
+              'confirm_funds',
+            ));
           } else if (order.stage == 'DIKONFIRMASI') {
             actions.add(('JANJI_TEMU_COD', 'Atur Jadwal COD', 'time'));
           } else if (order.stage == 'JANJI_TEMU_COD') {
@@ -691,6 +745,39 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                       'Harga sepakat: ${formatRupiah(num.tryParse(order.agreedPrice) ?? 0)}',
                       style: const TextStyle(fontSize: 12, color: darkBrown),
                     ),
+                    if (guidance != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF0C2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: darkBrown),
+                        ),
+                        child: Text(
+                          guidance,
+                          style: const TextStyle(
+                            color: darkBrown,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (order.stage == 'MENUNGGU_TRANSFER' &&
+                        isBuyer &&
+                        !_item.isFree) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Rekening tujuan: ${_item.payoutMethod ?? 'Metode belum dicantumkan'}\n'
+                        'Nomor rekening: ${_item.payoutAccountNumber ?? 'Belum dicantumkan'}'
+                        '${(_item.payoutAccountName ?? '').trim().isEmpty ? '' : '\nAtas nama: ${_item.payoutAccountName}'}',
+                        style: const TextStyle(
+                          color: darkBrown,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                     if (order.paymentProofNote.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
@@ -708,8 +795,11 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                     const SizedBox(height: 14),
                     if (actions.isEmpty)
                       Text(
-                        order.stage == 'JANJI_TEMU_COD' &&
-                                (order.buyerConfirmed || order.sellerConfirmed)
+                        !isBuyer && !isSeller
+                            ? 'Akun yang sedang login tidak dikenali sebagai pembeli atau penjual pesanan ini. Muat ulang profil atau login ulang.'
+                            : order.stage == 'JANJI_TEMU_COD' &&
+                                  (order.buyerConfirmed ||
+                                      order.sellerConfirmed)
                             ? 'Konfirmasi kamu tersimpan. Menunggu pihak lain.'
                             : 'Belum ada tindakan yang perlu dilakukan.',
                         style: const TextStyle(color: darkBrown, fontSize: 12),
@@ -763,6 +853,37 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                                               true,
                                             ),
                                             child: const Text('BATALKAN'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmed != true) return;
+                                  } else if (action.$3 == 'confirm_funds') {
+                                    final confirmed = await showDialog<bool>(
+                                      context: ctx,
+                                      builder: (dialogContext) => AlertDialog(
+                                        title: const Text(
+                                          'Konfirmasi dana masuk?',
+                                        ),
+                                        content: const Text(
+                                          'Pastikan dana benar-benar sudah masuk ke rekening. Jangan konfirmasi hanya berdasarkan bukti atau catatan transfer.',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                              dialogContext,
+                                              false,
+                                            ),
+                                            child: const Text('PERIKSA LAGI'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                              dialogContext,
+                                              true,
+                                            ),
+                                            child: const Text(
+                                              'DANA SUDAH MASUK',
+                                            ),
                                           ),
                                         ],
                                       ),
