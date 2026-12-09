@@ -48,14 +48,22 @@ class SalingBeliService {
     }
     final response = await http.get(
       Uri.parse('$baseUrl/api/my-activity/'),
-      headers: {
-        'Accept': 'application/json',
-        'Authorization': 'Token $token',
-      },
+      headers: {'Accept': 'application/json', 'Authorization': 'Token $token'},
     );
-    final data = _decodeObject(response);
+    final data = _safeJsonDecode(
+      utf8.decode(response.bodyBytes),
+      response.statusCode,
+    );
     if (response.statusCode == 200) {
+      if (data['orders'] is! List || data['chats'] is! List) {
+        throw const FormatException('Respons riwayat Saling Beli tidak valid.');
+      }
       return SalingBeliActivity.fromJson(data);
+    }
+    if (response.statusCode == 404) {
+      throw Exception(
+        'API riwayat belum tersedia pada server ini. Perbarui backend Saling Beli.',
+      );
     }
     throw Exception(
       data['error']?.toString() ?? 'Gagal memuat riwayat Saling Beli.',
@@ -132,7 +140,10 @@ class SalingBeliService {
       body: jsonEncode(payload),
     );
 
-    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
+    final data = _safeJsonDecode(
+      utf8.decode(response.bodyBytes),
+      response.statusCode,
+    );
     if (response.statusCode == 200) {
       return {'success': true, 'data': data};
     } else {
@@ -174,7 +185,10 @@ class SalingBeliService {
       body: jsonEncode({}),
     );
 
-    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
+    final data = _safeJsonDecode(
+      utf8.decode(response.bodyBytes),
+      response.statusCode,
+    );
     if (response.statusCode == 200 || response.statusCode == 201) {
       return {
         'success': true,
@@ -205,7 +219,10 @@ class SalingBeliService {
       body: jsonEncode({'offered_price': offerPrice, 'note': message}),
     );
 
-    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
+    final data = _safeJsonDecode(
+      utf8.decode(response.bodyBytes),
+      response.statusCode,
+    );
     if (response.statusCode == 200 || response.statusCode == 201) {
       return {
         'success': true,
@@ -344,7 +361,10 @@ class SalingBeliService {
       }),
     );
 
-    final data = _safeJsonDecode(utf8.decode(response.bodyBytes), response.statusCode);
+    final data = _safeJsonDecode(
+      utf8.decode(response.bodyBytes),
+      response.statusCode,
+    );
     if (response.statusCode == 200) {
       return {
         'success': true,
