@@ -73,13 +73,16 @@ class _SalingBeliFormPageState extends State<SalingBeliFormPage> {
     _pickupLocationController = TextEditingController(
       text: item?.pickupLocation.isNotEmpty == true ? item!.pickupLocation : 'Perpustakaan Pusat UI',
     );
-    _accountNumberController = TextEditingController();
-    _accountNameController = TextEditingController();
+    _accountNumberController = TextEditingController(text: item?.payoutAccountNumber ?? '');
+    _accountNameController = TextEditingController(text: item?.payoutAccountName ?? '');
 
     if (item != null) {
       _isFree = item.isFree;
       _category = item.category;
       _condition = item.condition;
+      if (_payoutMethods.contains(item.payoutMethod)) {
+        _payoutMethod = item.payoutMethod!;
+      }
     }
   }
 
@@ -303,6 +306,12 @@ class _SalingBeliFormPageState extends State<SalingBeliFormPage> {
                           }
                           return null;
                         },
+                      ),
+                      const SizedBox(height: 14),
+                      _buildLabel('NAMA PEMILIK REKENING (OPSIONAL)'),
+                      TextFormField(
+                        controller: _accountNameController,
+                        decoration: _buildInputDecoration('Nama sesuai rekening/e-wallet'),
                       ),
                     ],
 
