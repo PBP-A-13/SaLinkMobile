@@ -33,6 +33,7 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
   String _selectedCategory = '';
   String _selectedCondition = '';
   String _searchQuery = '';
+  int _displayLimit = 10;
 
   // Data kategori & kondisi sesuai models.py Django
   final List<Map<String, String>> _sortOptions = [
@@ -446,13 +447,13 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: items.length,
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 2,
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 12,
                         childAspectRatio: 0.65,
                       ),
+                      itemCount: items.length > _displayLimit ? _displayLimit : items.length,
                       itemBuilder: (context, index) {
                         final item = items[index];
                         return SalingBeliCard(
@@ -479,6 +480,40 @@ class _SalingBeliPageState extends State<SalingBeliPage> {
                         );
                       },
                     ),
+
+                  if (items.length > _displayLimit) ...[
+                    const SizedBox(height: 14),
+                    Center(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: darkBrown, width: 2),
+                          backgroundColor: creamInput,
+                          foregroundColor: darkBrown,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 10,
+                          ),
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _displayLimit += 10;
+                          });
+                        },
+                        icon: const Icon(Icons.expand_more),
+                        label: Text(
+                          'MUAT LEBIH BANYAK (${items.length - _displayLimit} lagi)',
+                          style: const TextStyle(
+                            fontFamily: 'Anton',
+                            fontSize: 13,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
 
                   // ── Section Barang Tersimpan (Saved Items) ──────────────
                   if (savedItems.isNotEmpty) ...[
