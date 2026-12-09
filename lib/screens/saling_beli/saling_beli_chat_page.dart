@@ -22,8 +22,13 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
   final TextEditingController _msgController = TextEditingController();
 
   List<Map<String, dynamic>> _messages = [];
+  List<ItemChatThread> _threads = [];
   bool _isLoading = true;
   bool _isSending = false;
+  bool _isSeller = false;
+  String? _selectedPeerId;
+  String? _chatInfo;
+  String? _loadError;
 
   @override
   void initState() {
@@ -37,18 +42,30 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
     super.dispose();
   }
 
-  Future<void> _loadChats() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadChats({String? peerId}) async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
     try {
-      final msgs = await _apiService.fetchItemChats(widget.item.id);
+      final data = await _apiService.fetchItemChats(widget.item.id, peerId: peerId);
       if (mounted) {
         setState(() {
-          _messages = msgs;
+          _messages = data.messages;
+          _threads = data.threads;
+          _isSeller = data.isSeller;
+          _selectedPeerId = data.peerId ?? peerId;
+          _chatInfo = data.error;
           _isLoading = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _loadError = 'Gagal memuat chat: $e';
+        });
+      }
     }
   }
 
@@ -58,7 +75,11 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
 
     setState(() => _isSending = true);
     try {
-      final res = await _apiService.sendItemChat(widget.item.id, text);
+      final res = await _apiService.sendItemChat(
+        widget.item.id,
+        text,
+        peerId: _isSeller ? _selectedPeerId : null,
+      );
       if (!mounted) return;
       if (res['success'] == true) {
         _msgController.clear();
@@ -71,9 +92,40 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
           ),
         );
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal mengirim pesan: $e'),
+          backgroundColor: const Color(0xFF9C2F21),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isSending = false);
     }
+  }
+
+  Widget _buildLoadError() {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Text(
+              _loadError!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: darkBrown),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _loadChats,
+            child: const Text('COBA LAGI'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -99,9 +151,45 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
       ),
       body: Column(
         children: [
+          if (_isSeller && _threads.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+              child: DropdownButtonFormField<String>(
+                value: _selectedPeerId,
+                decoration: const InputDecoration(
+                  labelText: 'Pilih pembeli',
+                  filled: true,
+                  fillColor: creamInput,
+                  border: OutlineInputBorder(),
+                ),
+                items: _threads
+                    .map(
+                      (thread) => DropdownMenuItem(
+                        value: thread.buyerId,
+                        child: Text('@${thread.buyerUsername}'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null && value != _selectedPeerId) {
+                    _loadChats(peerId: value);
+                  }
+                },
+              ),
+            ),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator(color: primaryRust))
+                : _loadError != null
+                    ? _buildLoadError()
+                    : _isSeller && _threads.isEmpty
+                        ? Center(
+                            child: Text(
+                              _chatInfo ?? 'Belum ada pembeli yang menghubungi untuk barang ini.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: darkBrown),
+                            ),
+                          )
                 : _messages.isEmpty
                     ? const Center(
                         child: Text(
@@ -160,47 +248,62 @@ class _SalingBeliChatPageState extends State<SalingBeliChatPage> {
                         },
                       ),
           ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
-            decoration: const BoxDecoration(
-              color: creamInput,
-              border: Border(top: BorderSide(color: darkBrown, width: 2)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _msgController,
-                    decoration: InputDecoration(
-                      hintText: 'Tulis pesan untuk penjual...',
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(999),
-                        borderSide: const BorderSide(color: darkBrown, width: 1.5),
+          if (_isSeller && _threads.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: const BoxDecoration(
+                color: creamInput,
+                border: Border(top: BorderSide(color: darkBrown, width: 2)),
+              ),
+              child: const Text(
+                'Kotak pesan akan aktif setelah ada pembeli yang menghubungi.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: darkBrown, fontSize: 12),
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+              decoration: const BoxDecoration(
+                color: creamInput,
+                border: Border(top: BorderSide(color: darkBrown, width: 2)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _msgController,
+                      decoration: InputDecoration(
+                        hintText: _isSeller ? 'Tulis pesan ke pembeli...' : 'Tulis pesan untuk penjual...',
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(999),
+                          borderSide: const BorderSide(color: darkBrown, width: 1.5),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    backgroundColor: primaryRust,
-                    foregroundColor: Colors.white,
+                  const SizedBox(width: 8),
+                  IconButton(
+                    style: IconButton.styleFrom(
+                      backgroundColor: primaryRust,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: _isSending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Icon(Icons.send),
+                    onPressed: _isSending || (_isSeller && _selectedPeerId == null) ? null : _sendMessage,
                   ),
-                  icon: _isSending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                        )
-                      : const Icon(Icons.send),
-                  onPressed: _isSending ? null : _sendMessage,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

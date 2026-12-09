@@ -6,14 +6,12 @@ import 'package:salink_mobile/screens/saling_beli/saling_beli_form_page.dart';
 import 'package:salink_mobile/screens/saling_beli/saling_beli_theme.dart';
 import 'package:salink_mobile/services/auth_service.dart';
 import 'package:salink_mobile/services/saling_beli_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class SalingBeliDetailPage extends StatefulWidget {
   final ItemListing initialItem;
 
-  const SalingBeliDetailPage({
-    super.key,
-    required this.initialItem,
-  });
+  const SalingBeliDetailPage({super.key, required this.initialItem});
 
   @override
   State<SalingBeliDetailPage> createState() => _SalingBeliDetailPageState();
@@ -32,6 +30,8 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   late ItemListing _item;
   bool _isLoading = false;
   bool _isLoggedIn = false;
+  bool _userStatusReady = false;
+  bool _isFavorite = false;
   int? _currentUserId;
 
   @override
@@ -40,23 +40,26 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
     _item = widget.initialItem;
     _checkCurrentUser();
     _refreshDetail();
+    _loadFavorite();
   }
 
   Future<void> _checkCurrentUser() async {
     final token = await _authService.getToken();
-    if (mounted) {
-      setState(() {
-        _isLoggedIn = token != null && token.isNotEmpty;
-      });
-    }
+    int? userId;
     try {
-      final profile = await _authService.getProfile();
-      if (mounted) {
-        setState(() {
-          _currentUserId = profile['id'] ?? profile['user_id'];
-        });
+      if (token != null && token.isNotEmpty) {
+        final profile = await _authService.getProfile();
+        userId = int.tryParse(
+          (profile['id'] ?? profile['user_id'])?.toString() ?? '',
+        );
       }
     } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _isLoggedIn = token != null && token.isNotEmpty;
+      _currentUserId = userId;
+      _userStatusReady = true;
+    });
   }
 
   Future<void> _refreshDetail() async {
@@ -71,6 +74,48 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
   }
 
   bool get _isOwner => _currentUserId != null && _item.userId == _currentUserId;
+
+  bool get _canPurchase =>
+      !_isOwner &&
+      _item.status == 'AVAILABLE' &&
+      (!_isLoggedIn ||
+          _item.isFree ||
+          (_item.payoutAccountNumber?.trim().isNotEmpty ?? false));
+
+  Future<void> _loadFavorite() async {
+    final preferences = await SharedPreferences.getInstance();
+    if (mounted) {
+      setState(() {
+        _isFavorite =
+            preferences
+                .getStringList('saling_beli_saved_item_ids')
+                ?.contains(_item.id) ??
+            false;
+      });
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    final preferences = await SharedPreferences.getInstance();
+    final saved = preferences.getStringList('saling_beli_saved_item_ids') ?? [];
+    if (saved.contains(_item.id)) {
+      saved.remove(_item.id);
+    } else {
+      saved.add(_item.id);
+    }
+    await preferences.setStringList('saling_beli_saved_item_ids', saved);
+    if (!mounted) return;
+    setState(() => _isFavorite = saved.contains(_item.id));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          _isFavorite
+              ? 'Barang disimpan ke favorit.'
+              : 'Barang dihapus dari favorit.',
+        ),
+      ),
+    );
+  }
 
   Future<void> _deleteItem() async {
     final confirm = await showDialog<bool>(
@@ -92,7 +137,10 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('BATAL', style: TextStyle(color: darkBrown, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'BATAL',
+              style: TextStyle(color: darkBrown, fontWeight: FontWeight.bold),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -124,9 +172,8 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Error: $e')));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -152,21 +199,32 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
           ),
         ),
         actions: [
+          IconButton(
+            icon: Icon(
+              _isFavorite ? Icons.star : Icons.star_border,
+              color: marigoldYellow,
+            ),
+            tooltip: _isFavorite ? 'Hapus dari favorit' : 'Simpan ke favorit',
+            onPressed: _toggleFavorite,
+          ),
           if (_isOwner) ...[
             IconButton(
               icon: const Icon(Icons.edit, color: marigoldYellow),
               tooltip: 'Edit Barang',
-              onPressed: () async {
-                final result = await Navigator.push<bool>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => SalingBeliFormPage(itemToEdit: _item),
-                  ),
-                );
-                if (result == true) {
-                  _refreshDetail();
-                }
-              },
+              onPressed: _isLoading || _item.status != 'AVAILABLE'
+                  ? null
+                  : () async {
+                      final result = await Navigator.push<bool>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              SalingBeliFormPage(itemToEdit: _item),
+                        ),
+                      );
+                      if (result == true) {
+                        _refreshDetail();
+                      }
+                    },
             ),
             IconButton(
               icon: const Icon(Icons.delete_outline, color: Color(0xFFFF8A80)),
@@ -190,11 +248,13 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                   color: creamInput,
                   border: Border.all(color: darkBrown, width: 2),
                 ),
-                child: _item.displayImage != null && _item.displayImage!.isNotEmpty
+                child:
+                    _item.displayImage != null && _item.displayImage!.isNotEmpty
                     ? Image.network(
                         _item.displayImage!,
                         fit: BoxFit.cover,
-                        errorBuilder: (ctx, err, stack) => _buildImagePlaceholder(),
+                        errorBuilder: (ctx, err, stack) =>
+                            _buildImagePlaceholder(),
                       )
                     : _buildImagePlaceholder(),
               ),
@@ -209,10 +269,7 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: darkBrown, width: 2),
                 boxShadow: const [
-                  BoxShadow(
-                    color: darkBrown,
-                    offset: Offset(4, 4),
-                  ),
+                  BoxShadow(color: darkBrown, offset: Offset(4, 4)),
                 ],
               ),
               child: Column(
@@ -231,7 +288,10 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                   const SizedBox(height: 8),
                   if (_item.isFree)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: darkBrown,
                         borderRadius: BorderRadius.circular(999),
@@ -276,20 +336,44 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    _item.description.isNotEmpty ? _item.description : 'Tidak ada deskripsi.',
+                    _item.description.isNotEmpty
+                        ? _item.description
+                        : 'Tidak ada deskripsi.',
                     style: const TextStyle(
                       fontSize: 14,
                       color: darkBrown,
                       height: 1.5,
                     ),
                   ),
+                  if (_userStatusReady &&
+                      _isLoggedIn &&
+                      !_isOwner &&
+                      !_item.isFree &&
+                      (_item.payoutAccountNumber?.isNotEmpty ?? false)) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: darkBrown),
+                      ),
+                      child: Text(
+                        'Rekening penjual: ${_item.payoutMethod ?? ''} · '
+                        '${_item.payoutAccountNumber} · '
+                        'a.n. ${_item.payoutAccountName?.isNotEmpty == true ? _item.payoutAccountName : (_item.sellerUsername ?? 'Penjual')}',
+                        style: const TextStyle(color: darkBrown, fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 24),
 
             // Tombol Aksi Beli, Nego, & Chat
-            if (!_isOwner) ...[
+            if (_userStatusReady && !_isOwner && _canPurchase) ...[
               Row(
                 children: [
                   Expanded(
@@ -349,6 +433,24 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
               ),
               const SizedBox(height: 10),
             ],
+            if (_userStatusReady &&
+                _isLoggedIn &&
+                !_isOwner &&
+                !_item.isFree &&
+                !_canPurchase)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Text(
+                  _item.status != 'AVAILABLE'
+                      ? 'Barang ini sedang tidak tersedia untuk dibeli.'
+                      : 'Penjual belum menambahkan rekening pembayaran.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF9C2F21),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             Row(
               children: [
                 Expanded(
@@ -363,20 +465,23 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
-                      onPressed: () {
-                        if (!_isLoggedIn) {
-                          _redirectToLogin(
-                            'Silakan login terlebih dahulu untuk menghubungi penjual.',
-                          );
-                          return;
-                        }
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SalingBeliChatPage(item: _item),
-                          ),
-                        );
-                      },
+                      onPressed: !_userStatusReady
+                          ? null
+                          : () {
+                              if (!_isLoggedIn) {
+                                _redirectToLogin(
+                                  'Silakan login terlebih dahulu untuk menghubungi penjual.',
+                                );
+                                return;
+                              }
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      SalingBeliChatPage(item: _item),
+                                ),
+                              );
+                            },
                       icon: const Icon(Icons.chat_bubble_outline),
                       label: const Text(
                         'HUBUNGI PENJUAL',
@@ -391,6 +496,14 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
                 ),
               ],
             ),
+            if (_userStatusReady && _item.offers.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              _buildOfferSection(),
+            ],
+            if (_userStatusReady && _item.orders.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              _buildOrderSection(),
+            ],
           ],
         ),
       ),
@@ -430,83 +543,411 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
       );
       if (res['success'] == true) {
         final orderId = res['data']?['order_id']?.toString();
-        if (orderId != null && orderId.isNotEmpty) {
-          _showOrderTrackerSheet(orderId);
+        await _refreshDetail();
+        if (orderId != null && orderId.isNotEmpty && mounted) {
+          final order = _findOrder(orderId);
+          if (order != null) _showOrderTrackerSheet(order);
         }
-        _refreshDetail();
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memproses pesanan: $e'),
+          backgroundColor: const Color(0xFF9C2F21),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  void _showOrderTrackerSheet(String orderId) {
-    String currentStage = 'BUKTI_DIUNGGAH';
+  ItemOrder? _findOrder(String orderId) {
+    for (final order in _item.orders) {
+      if (order.id == orderId) return order;
+    }
+    return null;
+  }
+
+  void _showOrderTrackerSheet(ItemOrder initialOrder) {
+    var order = initialOrder;
+    var isUpdating = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
-          decoration: const BoxDecoration(
-            color: creamInput,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            border: Border(top: BorderSide(color: darkBrown, width: 3)),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'TRACKER TRANSAKSI COD 2-ARAH',
-                style: TextStyle(fontFamily: 'Anton', fontSize: 18, color: darkBrown),
+        builder: (ctx, setModalState) {
+          final isBuyer =
+              _currentUserId != null && _currentUserId == order.buyerId;
+          final isSeller =
+              _currentUserId != null && _currentUserId == order.sellerId;
+          final actions = <(String, String, String)>[];
+
+          if (order.stage == 'MENUNGGU_TRANSFER') {
+            if (_item.isFree) {
+              actions.add(('JANJI_TEMU_COD', 'Atur Waktu Janji Temu', 'time'));
+            } else if (isBuyer) {
+              actions.add((
+                'BUKTI_DIUNGGAH',
+                'Konfirmasi Sudah Transfer',
+                'note',
+              ));
+            }
+            actions.add(('BATAL', 'Batalkan Pesanan', 'cancel'));
+          } else if (order.stage == 'BUKTI_DIUNGGAH' && isSeller) {
+            actions.add(('DIKONFIRMASI', 'Konfirmasi Dana Masuk', ''));
+          } else if (order.stage == 'DIKONFIRMASI') {
+            actions.add(('JANJI_TEMU_COD', 'Atur Jadwal COD', 'time'));
+          } else if (order.stage == 'JANJI_TEMU_COD') {
+            if (isBuyer && !order.buyerConfirmed) {
+              actions.add(('SELESAI', 'Konfirmasi Barang Diterima', ''));
+            }
+            if (isSeller && !order.sellerConfirmed) {
+              actions.add(('SELESAI', 'Konfirmasi Serah Terima', ''));
+            }
+          }
+
+          return SafeArea(
+            child: Container(
+              decoration: const BoxDecoration(
+                color: creamInput,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border(top: BorderSide(color: darkBrown, width: 3)),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Order ID: $orderId\nTahap saat ini: $currentStage',
-                style: const TextStyle(fontSize: 12, color: darkBrown),
-              ),
-              const SizedBox(height: 14),
-              for (final stage in [
-                ('BUKTI_DIUNGGAH', '1. Unggah Bukti / Klaim'),
-                ('DIKONFIRMASI', '2. Konfirmasi Penjual'),
-                ('JANJI_TEMU_COD', '3. Janji Temu COD Kampus'),
-                ('SELESAI', '4. Barang Diterima & Selesai'),
-                ('BATAL', 'Batalkan Pesanan'),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: stage.$1 == 'BATAL'
-                          ? const Color(0xFF9C2F21)
-                          : (currentStage == stage.$1 ? const Color(0xFF2F5A12) : primaryRust),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'TRACKER TRANSAKSI COD 2-ARAH',
+                      style: TextStyle(
+                        fontFamily: 'Anton',
+                        fontSize: 18,
+                        color: darkBrown,
+                      ),
                     ),
-                    onPressed: () async {
-                      final messenger = ScaffoldMessenger.of(context);
-                      final res = await _apiService.updateOrderStage(orderId, stage.$1);
-                      if (mounted) {
-                        setModalState(() => currentStage = stage.$1);
-                        messenger.showSnackBar(
-                          SnackBar(content: Text(res['message'] ?? 'Status diperbarui.')),
-                        );
-                        if (stage.$1 == 'SELESAI' || stage.$1 == 'BATAL') {
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          _refreshDetail();
-                        }
-                      }
-                    },
-                    child: Text(stage.$2, style: const TextStyle(fontFamily: 'Anton', fontSize: 12)),
-                  ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Order ID: ${order.id}\nStatus: ${order.stageDisplay}\n'
+                      'Pembeli: @${order.buyerUsername} · Penjual: @${order.sellerUsername}\n'
+                      'Harga sepakat: ${formatRupiah(num.tryParse(order.agreedPrice) ?? 0)}',
+                      style: const TextStyle(fontSize: 12, color: darkBrown),
+                    ),
+                    if (order.paymentProofNote.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Bukti transfer: ${order.paymentProofNote}',
+                        style: const TextStyle(color: darkBrown),
+                      ),
+                    ],
+                    if (order.codMeetingTime.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Jadwal COD: ${order.codMeetingTime}',
+                        style: const TextStyle(color: darkBrown),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    if (actions.isEmpty)
+                      Text(
+                        order.stage == 'JANJI_TEMU_COD' &&
+                                (order.buyerConfirmed || order.sellerConfirmed)
+                            ? 'Konfirmasi kamu tersimpan. Menunggu pihak lain.'
+                            : 'Belum ada tindakan yang perlu dilakukan.',
+                        style: const TextStyle(color: darkBrown, fontSize: 12),
+                      ),
+                    for (final action in actions)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: action.$1 == 'BATAL'
+                                ? const Color(0xFF9C2F21)
+                                : primaryRust,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                          ),
+                          onPressed: isUpdating
+                              ? null
+                              : () async {
+                                  String? value;
+                                  if (action.$3 == 'note') {
+                                    value = await _promptOrderValue(
+                                      ctx,
+                                      'Nomor referensi transfer / catatan',
+                                    );
+                                  } else if (action.$3 == 'time') {
+                                    value = await _promptOrderValue(
+                                      ctx,
+                                      'Waktu pertemuan COD',
+                                    );
+                                  } else if (action.$3 == 'cancel') {
+                                    final confirmed = await showDialog<bool>(
+                                      context: ctx,
+                                      builder: (dialogContext) => AlertDialog(
+                                        title: const Text('Batalkan pesanan?'),
+                                        content: const Text(
+                                          'Pesanan akan dibatalkan dan barang dilepas kembali.',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                              dialogContext,
+                                              false,
+                                            ),
+                                            child: const Text('KEMBALI'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(
+                                              dialogContext,
+                                              true,
+                                            ),
+                                            child: const Text('BATALKAN'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmed != true) return;
+                                  }
+                                  if ((action.$3 == 'note' ||
+                                          action.$3 == 'time') &&
+                                      (value == null || value.trim().isEmpty)) {
+                                    return;
+                                  }
+
+                                  setModalState(() => isUpdating = true);
+                                  try {
+                                    final res = await _apiService
+                                        .updateOrderStage(
+                                          order.id,
+                                          action.$1,
+                                          note: action.$3 == 'note'
+                                              ? value!
+                                              : '',
+                                          codMeetingTime: action.$3 == 'time'
+                                              ? value!
+                                              : '',
+                                        );
+                                    if (!mounted || !ctx.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          res['message'] ??
+                                              'Status diperbarui.',
+                                        ),
+                                        backgroundColor: res['success'] == true
+                                            ? const Color(0xFF2F5A12)
+                                            : const Color(0xFF9C2F21),
+                                      ),
+                                    );
+                                    if (res['success'] == true) {
+                                      await _refreshDetail();
+                                      final updatedOrder = _findOrder(order.id);
+                                      if (updatedOrder != null && ctx.mounted) {
+                                        setModalState(
+                                          () => order = updatedOrder,
+                                        );
+                                      }
+                                    }
+                                  } catch (e) {
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'Gagal memperbarui status: $e',
+                                              ),
+                                            ),
+                                          );
+                                    }
+                                  } finally {
+                                    if (ctx.mounted) {
+                                      setModalState(() => isUpdating = false);
+                                    }
+                                  }
+                                },
+                          child: Text(
+                            action.$2,
+                            style: const TextStyle(
+                              fontFamily: 'Anton',
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-            ],
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
+  }
+
+  Future<String?> _promptOrderValue(BuildContext context, String label) async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(label),
+        content: TextField(
+          controller: controller,
+          maxLength: label.contains('COD') ? 150 : 255,
+          decoration: InputDecoration(hintText: label),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('BATAL'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('SIMPAN'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
+  Widget _buildOfferSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: creamInput,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: darkBrown, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'PENAWARAN HARGA',
+            style: TextStyle(
+              fontFamily: 'Anton',
+              fontSize: 16,
+              color: darkBrown,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final offer in _item.offers) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                '@${offer.buyerUsername} · ${formatRupiah(num.tryParse(offer.offeredPrice) ?? 0)}',
+              ),
+              subtitle: Text(
+                '${offer.status}${offer.note.isEmpty ? '' : ' · ${offer.note}'}',
+              ),
+              trailing: _isOwner && offer.status == 'PENDING'
+                  ? Wrap(
+                      children: [
+                        IconButton(
+                          tooltip: 'Terima',
+                          onPressed: _isLoading
+                              ? null
+                              : () => _respondToOffer(offer, 'accept'),
+                          icon: const Icon(
+                            Icons.check_circle,
+                            color: Color(0xFF2F5A12),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tolak',
+                          onPressed: _isLoading
+                              ? null
+                              : () => _respondToOffer(offer, 'reject'),
+                          icon: const Icon(
+                            Icons.cancel,
+                            color: Color(0xFF9C2F21),
+                          ),
+                        ),
+                      ],
+                    )
+                  : null,
+            ),
+            const Divider(height: 1),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOrderSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: creamInput,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: darkBrown, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'STATUS & TRACKER TRANSAKSI',
+            style: TextStyle(
+              fontFamily: 'Anton',
+              fontSize: 16,
+              color: darkBrown,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final order in _item.orders)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(order.stageDisplay),
+              subtitle: Text(
+                'Order ${order.id.substring(0, order.id.length < 8 ? order.id.length : 8)} · '
+                '${formatRupiah(num.tryParse(order.agreedPrice) ?? 0)}',
+              ),
+              trailing: TextButton(
+                onPressed: () => _showOrderTrackerSheet(order),
+                child: const Text('LANJUTKAN'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _respondToOffer(ItemOffer offer, String action) async {
+    setState(() => _isLoading = true);
+    try {
+      final res = await _apiService.respondToOffer(offer.id, action);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message'] ?? 'Penawaran diperbarui.'),
+          backgroundColor: res['success'] == true
+              ? const Color(0xFF2F5A12)
+              : const Color(0xFF9C2F21),
+        ),
+      );
+      if (res['success'] == true) {
+        final orderId = res['data']?['order_id']?.toString();
+        await _refreshDetail();
+        if (orderId != null && mounted) {
+          final order = _findOrder(orderId);
+          if (order != null) _showOrderTrackerSheet(order);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal merespons penawaran: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   Future<void> _showOfferDialog() async {
@@ -564,21 +1005,37 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('KIRIM TAWARAN', style: TextStyle(fontFamily: 'Anton')),
+            child: const Text(
+              'KIRIM TAWARAN',
+              style: TextStyle(fontFamily: 'Anton'),
+            ),
           ),
         ],
       ),
     );
 
-    if (submitted != true || !mounted) return;
+    if (submitted != true || !mounted) {
+      priceController.dispose();
+      msgController.dispose();
+      return;
+    }
     final offerPrice = int.tryParse(priceController.text.trim());
-    if (offerPrice == null || offerPrice <= 0) {
+    final itemPrice = int.tryParse(_item.price);
+    if (offerPrice == null ||
+        offerPrice < 1000 ||
+        offerPrice <= 0 ||
+        itemPrice == null ||
+        offerPrice >= itemPrice) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Masukkan nominal penawaran yang valid.'),
+          content: Text(
+            'Masukkan tawaran minimal Rp1.000 dan di bawah harga barang.',
+          ),
           backgroundColor: Color(0xFF9C2F21),
         ),
       );
+      priceController.dispose();
+      msgController.dispose();
       return;
     }
 
@@ -598,7 +1055,19 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
               : const Color(0xFF9C2F21),
         ),
       );
+      if (res['success'] == true) await _refreshDetail();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mengirim tawaran: $e'),
+            backgroundColor: const Color(0xFF9C2F21),
+          ),
+        );
+      }
     } finally {
+      priceController.dispose();
+      msgController.dispose();
       if (mounted) setState(() => _isLoading = false);
     }
   }
@@ -621,7 +1090,10 @@ class _SalingBeliDetailPageState extends State<SalingBeliDetailPage> {
               ),
             ),
           ),
-          const Text(': ', style: TextStyle(fontWeight: FontWeight.bold, color: darkBrown)),
+          const Text(
+            ': ',
+            style: TextStyle(fontWeight: FontWeight.bold, color: darkBrown),
+          ),
           Expanded(
             child: Text(
               value,
