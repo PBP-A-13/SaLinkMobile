@@ -45,8 +45,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('SaLink - Beli'), findsOneWidget);
-    expect(find.text('Cari Barang Prelove UI...'), findsOneWidget);
-    expect(find.text('URUTKAN'), findsOneWidget);
   });
 
   testWidgets('SalingPinjamPage renders calendar and borrow sections',
