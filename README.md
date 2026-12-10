@@ -152,7 +152,7 @@ Nama APK Bitrise mengikuti format `SaLinkMobile-<nomor-build>.apk`. Jika artifac
 
 - [GitHub Actions](https://github.com/PBP-A-13/SaLinkMobile/actions)
 - [GitHub Release terbaru](https://github.com/PBP-A-13/SaLinkMobile/releases/latest)
-- [APK Bitrise — tautan instalasi publik](https://app.bitrise.io/app/b088523a-7b25-46af-b5a4-bcfb5237db67/installable-artifacts/db41e1846c2044bb/public-install-page/815b3e2e84abf8b5a41b627d822d17e7)
+- [APK Bitrise — tautan instalasi publik](https://app.bitrise.io/app/b088523a-7b25-46af-b5a4-bcfb5237db67/installable-artifacts/e4cf267af410f4cc/public-install-page/69200bcd73744b473b8cfa0def9292b3)
 - [Desain Figma](https://www.figma.com/design/mLX7a6qFC62AiaaPumui8N/SaLink)
 - [Video proyek](https://youtu.be/06TC-oW_Mt8)
 
